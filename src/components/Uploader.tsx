@@ -1,13 +1,21 @@
 import { Stack } from '@mui/material';
 import { lazy, Suspense, useState } from 'react';
-import { CurrentJobCard } from './uploader/CurrentJobCard';
-import { LIBRARY_PAGE_SIZE, TRANSCODE_PRESET_OPTIONS } from './uploader/constants';
+import {
+  LIBRARY_PAGE_SIZE,
+  SOURCE_QUALITY_MODE_OPTIONS,
+  TRANSCODE_PRESET_OPTIONS,
+} from './uploader/constants';
+import { ImportQueueCard } from './uploader/ImportQueueCard';
 import { LibraryPaginationCard } from './uploader/LibraryPaginationCard';
 import { LocalHelperCard } from './uploader/LocalHelperCard';
 import { UploaderAlerts } from './uploader/UploaderAlerts';
 import { UploaderHero } from './uploader/UploaderHero';
 import { VideoLibraryCard } from './uploader/VideoLibraryCard';
 import { useHelperPanel } from '../hooks/useHelperPanel';
+import {
+  MAX_IMPORT_QUEUE_ITEMS,
+  useImportQueue,
+} from '../hooks/useImportQueue';
 import { useUploaderForm } from '../hooks/useUploaderForm';
 import { useVideoLibrary } from '../hooks/useVideoLibrary';
 import { useVideoPublish } from '../hooks/useVideoPublish';
@@ -17,9 +25,9 @@ const EditVideoDialog = lazy(async () => ({
 }));
 
 const Uploader = () => {
-  const [librarySuccessMessage, setLibrarySuccessMessage] = useState<string | null>(
-    null
-  );
+  const [librarySuccessMessage, setLibrarySuccessMessage] = useState<
+    string | null
+  >(null);
   const { canPublish, job, lastPublishedVideo, primaryName, publishVideo } =
     useVideoPublish();
   const {
@@ -33,11 +41,6 @@ const Uploader = () => {
     runCleanup,
   } = useHelperPanel();
 
-  const isBusy =
-    job.phase === 'downloading' ||
-    job.phase === 'preparing-upload' ||
-    job.phase === 'waiting-for-approval' ||
-    job.phase === 'publishing-metadata';
   const {
     addVideo,
     currentPageCount,
@@ -59,19 +62,38 @@ const Uploader = () => {
     primaryName,
   });
   const {
+    activeItem,
+    clearCompleted,
+    enqueueItems,
+    isPaused,
+    items: queueItems,
+    removeItem,
+    retryItem,
+    setIsPaused,
+  } = useImportQueue({
+    job,
+    onVideoPublished: addVideo,
+    publishVideo,
+  });
+  const isBusy = Boolean(activeItem);
+  const {
     duplicateWarning,
     handleProcessVideo,
     presetSummary,
+    setSourceQualityMode,
     setTranscodePreset,
     setUrl,
+    sourceQualityMode,
+    sourceQualitySummary,
     transcodePreset,
     url,
   } = useUploaderForm({
+    currentQueueUrls: queueItems.map((item) => item.url),
     defaultPreset: health?.defaultPreset,
+    enqueueItems,
     knownVideos: sortedVideos,
-    onVideoPublished: addVideo,
     presetOptions: TRANSCODE_PRESET_OPTIONS,
-    publishVideo,
+    sourceQualityOptions: SOURCE_QUALITY_MODE_OPTIONS,
   });
 
   return (
@@ -82,7 +104,11 @@ const Uploader = () => {
         isBusy={isBusy}
         onProcessVideo={handleProcessVideo}
         presetSummary={presetSummary}
+        queueFull={queueItems.length >= MAX_IMPORT_QUEUE_ITEMS}
+        setSourceQualityMode={setSourceQualityMode}
         setTranscodePreset={setTranscodePreset}
+        sourceQualityMode={sourceQualityMode}
+        sourceQualitySummary={sourceQualitySummary}
         transcodePreset={transcodePreset}
         url={url}
         setUrl={setUrl}
@@ -101,7 +127,15 @@ const Uploader = () => {
         librarySuccessMessage={librarySuccessMessage}
       />
 
-      {job.phase !== 'idle' ? <CurrentJobCard jobPhase={job.phase} /> : null}
+      <ImportQueueCard
+        activeItemId={activeItem?.id}
+        isPaused={isPaused}
+        items={queueItems}
+        onClearCompleted={clearCompleted}
+        onPauseChange={setIsPaused}
+        onRemove={removeItem}
+        onRetry={retryItem}
+      />
 
       <LocalHelperCard
         health={health}

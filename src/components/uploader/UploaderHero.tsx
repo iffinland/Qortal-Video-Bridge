@@ -12,8 +12,16 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import type { VideoTranscodePreset, VideoTranscodePresetOption } from '../../types/video';
-import { TRANSCODE_PRESET_OPTIONS } from './constants';
+import type {
+  VideoSourceQualityMode,
+  VideoSourceQualityModeOption,
+  VideoTranscodePreset,
+  VideoTranscodePresetOption,
+} from '../../types/video';
+import {
+  SOURCE_QUALITY_MODE_OPTIONS,
+  TRANSCODE_PRESET_OPTIONS,
+} from './constants';
 
 const uploaderHeroCardSx = {
   borderRadius: 5,
@@ -40,8 +48,12 @@ interface UploaderHeroProps {
   isBusy: boolean;
   onProcessVideo: () => void;
   presetSummary: VideoTranscodePresetOption;
+  queueFull: boolean;
+  setSourceQualityMode: (mode: VideoSourceQualityMode) => void;
   setTranscodePreset: (preset: VideoTranscodePreset) => void;
   setUrl: (value: string) => void;
+  sourceQualityMode: VideoSourceQualityMode;
+  sourceQualitySummary: VideoSourceQualityModeOption;
   transcodePreset: VideoTranscodePreset;
   url: string;
 }
@@ -53,8 +65,12 @@ export const UploaderHero = ({
   isBusy,
   onProcessVideo,
   presetSummary,
+  queueFull,
+  setSourceQualityMode,
   setTranscodePreset,
   setUrl,
+  sourceQualityMode,
+  sourceQualitySummary,
   transcodePreset,
   url,
 }: UploaderHeroProps) => (
@@ -76,10 +92,12 @@ export const UploaderHero = ({
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <TextField
             fullWidth
+            multiline
+            minRows={2}
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            label="YouTube URL"
-            placeholder="https://www.youtube.com/watch?v=..."
+            label="YouTube URLs"
+            placeholder={`https://www.youtube.com/watch?v=...\nhttps://youtu.be/...`}
             variant="filled"
             InputProps={{ disableUnderline: true }}
             sx={{
@@ -94,13 +112,14 @@ export const UploaderHero = ({
             variant="contained"
             size="large"
             onClick={onProcessVideo}
-            disabled={!canPublish || isBusy || !healthOk}
+            disabled={!canPublish || !healthOk || queueFull}
             startIcon={!isBusy ? <CloudUploadRoundedIcon /> : undefined}
             sx={{
               px: 4,
               borderRadius: 3,
               minWidth: { xs: '100%', md: 240 },
-              background: 'linear-gradient(135deg, var(--vb-red), var(--vb-blue))',
+              background:
+                'linear-gradient(135deg, var(--vb-red), var(--vb-blue))',
               color: 'white',
               '&:hover': {
                 background:
@@ -111,17 +130,41 @@ export const UploaderHero = ({
             {isBusy ? (
               <Stack direction="row" spacing={1} alignItems="center">
                 <CircularProgress size={18} color="inherit" />
-                <span>Working...</span>
+                <span>Add More</span>
               </Stack>
             ) : (
-              'Process Video'
+              'Add to Queue'
             )}
           </Button>
         </Stack>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <FormControl fullWidth>
-            <InputLabel id="transcode-preset-label">Transcode preset</InputLabel>
+            <InputLabel id="source-quality-mode-label">
+              Source quality
+            </InputLabel>
+            <Select
+              labelId="source-quality-mode-label"
+              value={sourceQualityMode}
+              label="Source quality"
+              onChange={(event) =>
+                setSourceQualityMode(
+                  event.target.value as VideoSourceQualityMode
+                )
+              }
+            >
+              {SOURCE_QUALITY_MODE_OPTIONS.map((option) => (
+                <MenuItem key={option.key} value={option.key}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <FormControl fullWidth>
+            <InputLabel id="transcode-preset-label">
+              Transcode preset
+            </InputLabel>
             <Select
               labelId="transcode-preset-label"
               value={transcodePreset}
@@ -131,7 +174,8 @@ export const UploaderHero = ({
               }
             >
               {TRANSCODE_PRESET_OPTIONS.filter(
-                (option) => !availablePresets || availablePresets.includes(option.key)
+                (option) =>
+                  !availablePresets || availablePresets.includes(option.key)
               ).map((option) => (
                 <MenuItem key={option.key} value={option.key}>
                   {option.label}
@@ -139,11 +183,31 @@ export const UploaderHero = ({
               ))}
             </Select>
           </FormControl>
+        </Stack>
+
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+          <Stack
+            justifyContent="center"
+            sx={{
+              flex: 1,
+              px: 2,
+              py: 1.5,
+              borderRadius: 3,
+              backgroundColor: 'rgba(255,255,255,0.08)',
+            }}
+          >
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {sourceQualitySummary.label}
+            </Typography>
+            <Typography variant="body2" color="rgba(255,255,255,0.72)">
+              {sourceQualitySummary.description}
+            </Typography>
+          </Stack>
 
           <Stack
             justifyContent="center"
             sx={{
-              minWidth: { xs: '100%', md: 320 },
+              flex: 1,
               px: 2,
               py: 1.5,
               borderRadius: 3,

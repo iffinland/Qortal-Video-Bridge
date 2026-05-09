@@ -11,13 +11,19 @@ const escapeHtml = (value: string) =>
 export const buildQdnVideoPath = (
   video: Pick<VideoMetadata, 'qdn' | 'publisher'>
 ) =>
-  `/arbitrary/${encodeURIComponent(video.qdn.service)}/${encodeURIComponent(video.publisher.name)}/${encodeURIComponent(video.qdn.identifier)}`;
+  `/arbitrary/${encodeURIComponent(video.qdn.service)}/${encodeURIComponent(video.qdn.name || video.publisher.name)}/${encodeURIComponent(video.qdn.identifier)}`;
+
+export const buildQdnResourceUri = (
+  video: Pick<VideoMetadata, 'qdn' | 'publisher'>
+) =>
+  `qortal://${encodeURIComponent(video.qdn.service)}/${encodeURIComponent(video.qdn.name || video.publisher.name)}/${encodeURIComponent(video.qdn.identifier)}`;
 
 export const formatVideoDate = (value?: string) => {
   if (!value) return 'Unknown date';
 
-  const normalizedValue =
-    /^\d{8}$/.test(value) ? `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}` : value;
+  const normalizedValue = /^\d{8}$/.test(value)
+    ? `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`
+    : value;
   const date = new Date(normalizedValue);
 
   if (Number.isNaN(date.getTime())) {
@@ -45,11 +51,12 @@ export const buildEmbedCode = (
     ? escapeHtml(video.description)
     : '';
   const safePoster = video.thumbnailUrl ? escapeHtml(video.thumbnailUrl) : '';
-  const safeSourceUrl = video.sourceUrl.trim() ? escapeHtml(video.sourceUrl) : '';
-  const downloadName = (video.localFilename || `${video.qdn.identifier}.mp4`).replace(
-    /"/g,
-    '&quot;'
-  );
+  const safeSourceUrl = video.sourceUrl.trim()
+    ? escapeHtml(video.sourceUrl)
+    : '';
+  const downloadName = (
+    video.localFilename || `${video.qdn.identifier}.mp4`
+  ).replace(/"/g, '&quot;');
 
   return `<figure class="q-video-embed">
   <figcaption style="font-family: Arial, sans-serif; font-size: 18px; color: #2c3e50; font-weight: bold; margin-bottom: 10px;">${safeTitle}</figcaption>
@@ -67,14 +74,17 @@ const buildUseEmbedLink = (
   includeFilename: boolean
 ) => {
   const searchParams = new URLSearchParams({
-    name: video.publisher.name,
+    name: video.qdn.name || video.publisher.name,
     identifier: video.qdn.identifier,
     service: video.qdn.service,
   });
 
   if (includeFilename) {
     searchParams.set('mimeType', 'video/mp4');
-    searchParams.set('fileName', video.localFilename || `${video.qdn.identifier}.mp4`);
+    searchParams.set(
+      'fileName',
+      video.localFilename || `${video.qdn.identifier}.mp4`
+    );
   }
 
   return `qortal://use-embed/VIDEO?${searchParams.toString()}`;

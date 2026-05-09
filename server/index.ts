@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import type {
   DownloadVideoRequest,
   DownloadVideoResponse,
+  VideoSourceQualityMode,
   VideoTranscodePreset,
 } from '../src/types/video.js';
 import { buildIdentifier } from '../src/types/video.js';
@@ -34,9 +35,9 @@ const YT_DLP_COOKIES_FROM_BROWSER =
 const YT_DLP_JS_RUNTIMES = process.env.YT_DLP_JS_RUNTIMES?.trim() || 'node';
 const TRANSCODE_PROFILE =
   process.env.TRANSCODE_PROFILE?.trim() || 'workflow-test';
-const DEFAULT_TRANSCODE_PRESET = (
-  process.env.DEFAULT_TRANSCODE_PRESET?.trim() || 'balanced'
-) as VideoTranscodePreset;
+const DEFAULT_TRANSCODE_PRESET =
+  (process.env.DEFAULT_TRANSCODE_PRESET?.trim() ||
+    'balanced') as VideoTranscodePreset;
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
   .map((value) => value.trim())
@@ -102,7 +103,8 @@ const TRANSCODE_PRESETS: Record<
   },
   balanced: {
     label: 'Balanced',
-    description: 'Recommended default for most Qortal creator uploads with minimal extra processing.',
+    description:
+      'Recommended default for most Qortal creator uploads with minimal extra processing.',
     width: 1280,
     height: 720,
     scaleDownOnly: true,
@@ -131,7 +133,11 @@ let activeJobs = 0;
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin)) {
+      if (
+        !origin ||
+        ALLOWED_ORIGINS.length === 0 ||
+        ALLOWED_ORIGINS.includes(origin)
+      ) {
         callback(null, true);
         return;
       }
@@ -194,7 +200,9 @@ const acquireJobSlot = async () => {
   }
 
   if (waitingJobs.length >= MAX_QUEUED_JOBS) {
-    throw new Error('Local helper queue is full. Wait for the current job to finish.');
+    throw new Error(
+      'Local helper queue is full. Wait for the current job to finish.'
+    );
   }
 
   await new Promise<void>((resolve) => {
@@ -202,11 +210,7 @@ const acquireJobSlot = async () => {
   });
 };
 
-const runCommand = (
-  binary: string,
-  args: string[],
-  workingDirectory: string
-) =>
+const runCommand = (binary: string, args: string[], workingDirectory: string) =>
   new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(binary, args, {
       cwd: workingDirectory,
@@ -235,7 +239,9 @@ const runCommand = (
       }
 
       reject(
-        new Error(stderr.trim() || `${binary} exited with non-zero status code ${code}.`)
+        new Error(
+          stderr.trim() || `${binary} exited with non-zero status code ${code}.`
+        )
       );
     });
   });
@@ -291,7 +297,9 @@ const runProgressCommand = (
       }
 
       reject(
-        new Error(stderr.trim() || `${binary} exited with non-zero status code ${code}.`)
+        new Error(
+          stderr.trim() || `${binary} exited with non-zero status code ${code}.`
+        )
       );
     });
   });
@@ -346,6 +354,17 @@ const normalizePreset = (value?: string): VideoTranscodePreset =>
       ? DEFAULT_TRANSCODE_PRESET
       : 'balanced';
 
+const SOURCE_QUALITY_FORMATS: Record<VideoSourceQualityMode, string> = {
+  compatibility:
+    '18/22/b[ext=mp4][height<=1080]/b[height<=1080]/bestvideo[height<=1080]+bestaudio/best',
+  'best-1080p': 'bv*[height<=1080]+ba/b[height<=1080]/best[height<=1080]',
+};
+
+const normalizeSourceQualityMode = (value?: string): VideoSourceQualityMode =>
+  value && value in SOURCE_QUALITY_FORMATS
+    ? (value as VideoSourceQualityMode)
+    : 'compatibility';
+
 const extractMetadata = async (url: string, workingDirectory: string) => {
   const { stdout } = await runCommand(
     YT_DLP_BIN,
@@ -362,7 +381,10 @@ const extractMetadata = async (url: string, workingDirectory: string) => {
   return JSON.parse(stdout) as YtDlpMetadata;
 };
 
-const extractMetadataWithRetry = async (url: string, workingDirectory: string) => {
+const extractMetadataWithRetry = async (
+  url: string,
+  workingDirectory: string
+) => {
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -381,9 +403,11 @@ const extractMetadataWithRetry = async (url: string, workingDirectory: string) =
 const downloadVideo = async (
   url: string,
   identifier: string,
-  workingDirectory: string
+  workingDirectory: string,
+  sourceQualityMode: VideoSourceQualityMode
 ) => {
   const outputTemplate = `${identifier}-source.%(ext)s`;
+  const formatSelector = SOURCE_QUALITY_FORMATS[sourceQualityMode];
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -394,7 +418,7 @@ const downloadVideo = async (
           ...getYtDlpBaseArgs(),
           '--no-playlist',
           '-f',
-          '18/22/b[ext=mp4][height<=1080]/b[height<=1080]/bestvideo[height<=1080]+bestaudio/best',
+          formatSelector,
           '--merge-output-format',
           'mp4',
           '-o',
@@ -406,7 +430,8 @@ const downloadVideo = async (
 
       const files = await fs.readdir(workingDirectory);
       const matched = files.find(
-        (file) => file.startsWith(`${identifier}-source`) && file.endsWith('.mp4')
+        (file) =>
+          file.startsWith(`${identifier}-source`) && file.endsWith('.mp4')
       );
 
       if (!matched) {
@@ -637,7 +662,9 @@ app.get(
       queuedJobs: waitingJobs.length,
       maxVideoDurationSeconds: MAX_VIDEO_DURATION_SECONDS,
       defaultPreset,
-      availablePresets: Object.keys(TRANSCODE_PRESETS) as VideoTranscodePreset[],
+      availablePresets: Object.keys(
+        TRANSCODE_PRESETS
+      ) as VideoTranscodePreset[],
       dependencies,
     });
   }
@@ -652,7 +679,9 @@ app.post(
     preparedDownloads.clear();
     await Promise.all(
       downloads.map((download) =>
-        fs.rm(download.directory, { recursive: true, force: true }).catch(() => undefined)
+        fs
+          .rm(download.directory, { recursive: true, force: true })
+          .catch(() => undefined)
       )
     );
 
@@ -699,7 +728,15 @@ app.post(
     request: express.Request<unknown, unknown, DownloadVideoRequest>,
     response: express.Response<DownloadVideoResponse | { message: string }>
   ) => {
-    const { address, identifier, name, publicKey, url, transcodePreset } = request.body;
+    const {
+      address,
+      identifier,
+      name,
+      publicKey,
+      sourceQualityMode,
+      transcodePreset,
+      url,
+    } = request.body;
 
     if (!url || !name || !address || !publicKey) {
       response.status(400).json({
@@ -717,7 +754,8 @@ app.post(
 
     if (preparedDownloads.size >= MAX_PREPARED_DOWNLOADS) {
       response.status(503).json({
-        message: 'Local helper storage is temporarily full. Run helper cleanup and retry.',
+        message:
+          'Local helper storage is temporarily full. Run helper cleanup and retry.',
       });
       return;
     }
@@ -727,6 +765,8 @@ app.post(
       path.join(os.tmpdir(), `videobox-bridge-${resolvedIdentifier}-`)
     );
     const resolvedPreset = normalizePreset(transcodePreset);
+    const resolvedSourceQualityMode =
+      normalizeSourceQualityMode(sourceQualityMode);
     let hasAcquiredJobSlot = false;
 
     try {
@@ -748,7 +788,12 @@ app.post(
         return;
       }
 
-      const sourceFilePath = await downloadVideo(url, resolvedIdentifier, tempDirectory);
+      const sourceFilePath = await downloadVideo(
+        url,
+        resolvedIdentifier,
+        tempDirectory,
+        resolvedSourceQualityMode
+      );
       const transcodedFilePath = await transcodeVideo(
         sourceFilePath,
         resolvedIdentifier,
@@ -785,6 +830,7 @@ app.post(
           thumbnailUrl: ytMetadata.thumbnail,
           channelName: ytMetadata.channel || ytMetadata.uploader,
           originalPublishDate: ytMetadata.upload_date || undefined,
+          sourceQualityMode: resolvedSourceQualityMode,
           transcodePreset: resolvedPreset,
           stats: {
             likes: 0,
@@ -807,9 +853,13 @@ app.post(
       });
     } catch (caughtError) {
       const message =
-        caughtError instanceof Error ? caughtError.message : 'Video processing failed.';
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Video processing failed.';
 
-      await fs.rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
+      await fs
+        .rm(tempDirectory, { recursive: true, force: true })
+        .catch(() => undefined);
       response.status(message.includes('queue is full') ? 429 : 500).json({
         message,
       });

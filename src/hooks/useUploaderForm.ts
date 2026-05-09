@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
-  DownloadVideoResponse,
   VideoMetadata,
+  VideoSourceQualityMode,
+  VideoSourceQualityModeOption,
   VideoTranscodePreset,
   VideoTranscodePresetOption,
 } from '../types/video';
+import {
+  MAX_IMPORT_QUEUE_ITEMS,
+  type ImportQueueCandidate,
+} from './useImportQueue';
 
 const extractVideoFingerprint = (value: string) => {
   try {
@@ -21,24 +26,25 @@ const extractVideoFingerprint = (value: string) => {
 };
 
 interface UseUploaderFormParams {
+  currentQueueUrls: string[];
   defaultPreset?: VideoTranscodePreset;
+  enqueueItems: (items: ImportQueueCandidate[]) => number;
   knownVideos: VideoMetadata[];
-  onVideoPublished: (video: VideoMetadata) => void;
   presetOptions: VideoTranscodePresetOption[];
-  publishVideo: (
-    url: string,
-    transcodePreset?: VideoTranscodePreset
-  ) => Promise<(DownloadVideoResponse & { videoMetadata: VideoMetadata }) | null>;
+  sourceQualityOptions: VideoSourceQualityModeOption[];
 }
 
 export const useUploaderForm = ({
+  currentQueueUrls,
   defaultPreset,
+  enqueueItems,
   knownVideos,
-  onVideoPublished,
   presetOptions,
-  publishVideo,
+  sourceQualityOptions,
 }: UseUploaderFormParams) => {
   const [url, setUrl] = useState('');
+  const [sourceQualityMode, setSourceQualityMode] =
+    useState<VideoSourceQualityMode>('compatibility');
   const [transcodePreset, setTranscodePreset] =
     useState<VideoTranscodePreset>('balanced');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -50,6 +56,14 @@ export const useUploaderForm = ({
         presetOptions[1],
       [presetOptions, transcodePreset]
     ) || presetOptions[0];
+  const sourceQualitySummary =
+    useMemo(
+      () =>
+        sourceQualityOptions.find(
+          (option) => option.key === sourceQualityMode
+        ) || sourceQualityOptions[0],
+      [sourceQualityMode, sourceQualityOptions]
+    ) || sourceQualityOptions[0];
 
   useEffect(() => {
     if (defaultPreset) {
@@ -57,37 +71,82 @@ export const useUploaderForm = ({
     }
   }, [defaultPreset]);
 
-  const handleProcessVideo = async () => {
-    const trimmedUrl = url.trim();
-    const nextFingerprint = extractVideoFingerprint(trimmedUrl);
-    const duplicate = knownVideos.find(
-      (video) =>
-        video.sourceUrl.trim() === trimmedUrl ||
-        extractVideoFingerprint(video.sourceUrl) === nextFingerprint
+  const handleProcessVideo = () => {
+    const parsedUrls = Array.from(
+      new Set(
+        url
+          .split(/[\s,]+/)
+          .map((value) => value.trim())
+          .filter(Boolean)
+      )
     );
 
-    if (duplicate) {
+    if (!parsedUrls.length) {
+      setDuplicateWarning('Add at least one YouTube URL before queueing.');
+      return;
+    }
+
+    const queueFingerprints = new Set(
+      currentQueueUrls.map((queueUrl) => extractVideoFingerprint(queueUrl))
+    );
+    const candidates: ImportQueueCandidate[] = [];
+    const skipped: string[] = [];
+
+    parsedUrls.forEach((parsedUrl) => {
+      const nextFingerprint = extractVideoFingerprint(parsedUrl);
+      const duplicate = knownVideos.find(
+        (video) =>
+          video.sourceUrl.trim() === parsedUrl ||
+          extractVideoFingerprint(video.sourceUrl) === nextFingerprint
+      );
+
+      if (duplicate) {
+        skipped.push(`Already imported: ${duplicate.title}`);
+        return;
+      }
+
+      if (queueFingerprints.has(nextFingerprint)) {
+        skipped.push(`Already in queue: ${parsedUrl}`);
+        return;
+      }
+
+      queueFingerprints.add(nextFingerprint);
+      candidates.push({
+        url: parsedUrl,
+        sourceQualityMode,
+        transcodePreset,
+      });
+    });
+
+    const addedCount = enqueueItems(candidates);
+    const queueFull =
+      candidates.length > addedCount
+        ? `Queue limit is ${MAX_IMPORT_QUEUE_ITEMS}; extra links were not added.`
+        : null;
+
+    if (addedCount > 0) {
+      setUrl('');
+    }
+
+    if (skipped.length || queueFull) {
       setDuplicateWarning(
-        `This YouTube URL is already in your dashboard as "${duplicate.title}".`
+        [...skipped.slice(0, 3), queueFull].filter(Boolean).join(' ')
       );
       return;
     }
 
     setDuplicateWarning(null);
-    const result = await publishVideo(url, transcodePreset);
-
-    if (result?.success) {
-      setUrl('');
-      onVideoPublished(result.videoMetadata);
-    }
   };
 
   return {
     duplicateWarning,
     handleProcessVideo,
     presetSummary,
+    setSourceQualityMode,
     setTranscodePreset,
     setUrl,
+    sourceQualityMode,
+    sourceQualitySummary,
     transcodePreset,
     url,
   };

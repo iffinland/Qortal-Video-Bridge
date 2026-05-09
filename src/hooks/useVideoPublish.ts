@@ -7,11 +7,10 @@ import type {
   DownloadVideoResponse,
   PublishJobState,
   VideoMetadata,
+  VideoSourceQualityMode,
   VideoTranscodePreset,
 } from '../types/video';
-import {
-  buildIdentifier,
-} from '../types/video';
+import { buildIdentifier } from '../types/video';
 
 const HELPER_URL = getHelperUrl();
 
@@ -69,7 +68,9 @@ const normalizePublishError = (caughtError: unknown) => {
     }
 
     if (status === 429) {
-      return helperMessage || 'The helper is busy right now. Please retry shortly.';
+      return (
+        helperMessage || 'The helper is busy right now. Please retry shortly.'
+      );
     }
 
     if (status === 503) {
@@ -91,7 +92,9 @@ const normalizePublishError = (caughtError: unknown) => {
       return `Could not reach the local helper service at ${HELPER_URL}. Make sure the helper is running on this computer and that ${helperHealthUrl} responds.`;
     }
 
-    return helperMessage || caughtError.message || 'Failed to process the video.';
+    return (
+      helperMessage || caughtError.message || 'Failed to process the video.'
+    );
   }
 
   return caughtError instanceof Error
@@ -166,7 +169,8 @@ export const useVideoPublish = () => {
 
   const publishVideo = async (
     url: string,
-    transcodePreset: VideoTranscodePreset = 'balanced'
+    transcodePreset: VideoTranscodePreset = 'balanced',
+    sourceQualityMode: VideoSourceQualityMode = 'compatibility'
   ) => {
     const trimmedUrl = url.trim();
 
@@ -182,7 +186,8 @@ export const useVideoPublish = () => {
     if (!address || !publicKey || !primaryName) {
       setJob({
         phase: 'error',
-        error: 'A Qortal name, address, and public key are required before publishing.',
+        error:
+          'A Qortal name, address, and public key are required before publishing.',
         message: null,
       });
       return null;
@@ -202,6 +207,7 @@ export const useVideoPublish = () => {
       publicKey,
       name: primaryName,
       identifier,
+      sourceQualityMode,
       transcodePreset,
     };
 
@@ -217,11 +223,17 @@ export const useVideoPublish = () => {
       setJob({
         phase: 'preparing-upload',
         error: null,
-        message: 'Local helper finished download and AV1/Opus transcode. Preparing upload to QDN.',
+        message:
+          'Local helper finished download and AV1/Opus transcode. Preparing upload to QDN.',
       });
 
-      if (!response.data.downloadUrl || !response.data.videoMetadata.localFilename) {
-        throw new Error('Local helper did not return a downloadable video file.');
+      if (
+        !response.data.downloadUrl ||
+        !response.data.videoMetadata.localFilename
+      ) {
+        throw new Error(
+          'Local helper did not return a downloadable video file.'
+        );
       }
 
       setJob({
@@ -245,13 +257,16 @@ export const useVideoPublish = () => {
       const publishedVideoMetadata: VideoMetadata = {
         ...response.data.videoMetadata,
         identifier:
-          publishedVideoResponse?.identifier || response.data.videoMetadata.identifier,
+          publishedVideoResponse?.identifier ||
+          response.data.videoMetadata.identifier,
         qdn: {
           service: 'VIDEO',
           name:
-            publishedVideoResponse?.name || response.data.videoMetadata.publisher.name,
+            publishedVideoResponse?.name ||
+            response.data.videoMetadata.publisher.name,
           identifier:
-            publishedVideoResponse?.identifier || response.data.videoMetadata.identifier,
+            publishedVideoResponse?.identifier ||
+            response.data.videoMetadata.identifier,
         },
       };
 

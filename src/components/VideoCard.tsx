@@ -18,6 +18,7 @@ import type { VideoMetadata } from '../types/video';
 import {
   buildChatLink,
   buildEmbedCode,
+  buildQdnResourceUri,
   formatVideoDate,
 } from '../utils/video';
 
@@ -48,7 +49,11 @@ const canUseThumbnail = (value?: string) => {
     return false;
   }
 
-  if (value.startsWith('data:') || value.startsWith('blob:') || value.startsWith('/')) {
+  if (
+    value.startsWith('data:') ||
+    value.startsWith('blob:') ||
+    value.startsWith('/')
+  ) {
     return true;
   }
 
@@ -77,13 +82,16 @@ export const VideoCard = ({
   });
   const embedCode = buildEmbedCode(video);
   const chatLink = buildChatLink(video);
-  const thumbnailUrl = canUseThumbnail(video.thumbnailUrl) ? video.thumbnailUrl : undefined;
+  const qdnResourceUri = buildQdnResourceUri(video);
+  const thumbnailUrl = canUseThumbnail(video.thumbnailUrl)
+    ? video.thumbnailUrl
+    : undefined;
 
-  const handleCopyEmbed = async () => {
+  const copyToClipboard = async (value: string, successMessage: string) => {
     try {
-      await navigator.clipboard.writeText(embedCode);
+      await navigator.clipboard.writeText(value);
       setFeedback({
-        message: 'Embed code copied.',
+        message: successMessage,
         severity: 'success',
       });
     } catch (caughtError) {
@@ -91,28 +99,22 @@ export const VideoCard = ({
         message:
           caughtError instanceof Error
             ? caughtError.message
-            : 'Could not copy embed code.',
+            : 'Could not copy to clipboard.',
         severity: 'error',
       });
     }
   };
 
+  const handleCopyEmbed = async () => {
+    await copyToClipboard(embedCode, 'HTML embed copied.');
+  };
+
   const handleCopyChatLink = async () => {
-    try {
-      await navigator.clipboard.writeText(chatLink);
-      setFeedback({
-        message: 'CHAT link copied.',
-        severity: 'success',
-      });
-    } catch (caughtError) {
-      setFeedback({
-        message:
-          caughtError instanceof Error
-            ? caughtError.message
-            : 'Could not copy CHAT link.',
-        severity: 'error',
-      });
-    }
+    await copyToClipboard(chatLink, 'CHAT link copied.');
+  };
+
+  const handleCopyQdnResourceUri = async () => {
+    await copyToClipboard(qdnResourceUri, 'QDN resource URI copied.');
   };
 
   return (
@@ -197,10 +199,15 @@ export const VideoCard = ({
 
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               <Chip size="small" label={video.publisher.name} />
-              {video.channelName ? <Chip size="small" label={video.channelName} /> : null}
+              {video.channelName ? (
+                <Chip size="small" label={video.channelName} />
+              ) : null}
               <Chip size="small" label={formatVideoDate(video.createdAt)} />
               {video.originalPublishDate ? (
-                <Chip size="small" label={`YouTube: ${formatVideoDate(video.originalPublishDate)}`} />
+                <Chip
+                  size="small"
+                  label={`YouTube: ${formatVideoDate(video.originalPublishDate)}`}
+                />
               ) : null}
             </Stack>
 
@@ -211,7 +218,9 @@ export const VideoCard = ({
             </Typography>
 
             {!isReady ? (
-              <Alert severity={status === 'FAILED_TO_DOWNLOAD' ? 'warning' : 'info'}>
+              <Alert
+                severity={status === 'FAILED_TO_DOWNLOAD' ? 'warning' : 'info'}
+              >
                 {status === 'FAILED_TO_DOWNLOAD'
                   ? 'This node has not downloaded the video yet.'
                   : 'Video is syncing from QDN.'}
@@ -235,11 +244,15 @@ export const VideoCard = ({
                 onClick={handleCopyEmbed}
                 startIcon={<LaunchRoundedIcon />}
               >
-                Embed Code
+                HTML Embed
               </Button>
 
               <Button size="small" onClick={handleCopyChatLink}>
                 Post to CHAT
+              </Button>
+
+              <Button size="small" onClick={handleCopyQdnResourceUri}>
+                QDN URI
               </Button>
 
               {mode === 'dashboard' && onEdit ? (
@@ -259,7 +272,6 @@ export const VideoCard = ({
                 </Button>
               ) : null}
             </Stack>
-
           </Stack>
         </CardContent>
       </Card>

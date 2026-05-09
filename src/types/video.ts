@@ -25,9 +25,11 @@ export interface VideoMetadata {
   };
   createdAt: string;
   localFilename?: string;
+  sourceQualityMode?: VideoSourceQualityMode;
   transcodePreset?: VideoTranscodePreset;
 }
 
+export type VideoSourceQualityMode = 'compatibility' | 'best-1080p';
 export type VideoTranscodePreset = 'small' | 'balanced' | 'high-quality';
 
 export interface DownloadVideoRequest {
@@ -36,6 +38,7 @@ export interface DownloadVideoRequest {
   address: string;
   publicKey: string;
   identifier?: string;
+  sourceQualityMode?: VideoSourceQualityMode;
   transcodePreset?: VideoTranscodePreset;
 }
 
@@ -65,6 +68,12 @@ export interface PublishJobState {
 
 export interface VideoTranscodePresetOption {
   key: VideoTranscodePreset;
+  label: string;
+  description: string;
+}
+
+export interface VideoSourceQualityModeOption {
+  key: VideoSourceQualityMode;
   label: string;
   description: string;
 }
