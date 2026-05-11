@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blog | VideoBox Bridge</title>
+    <meta
+      name="description"
+      content="Read VideoBox Bridge blog posts and publish Qortal-native website updates."
+    />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body data-page="blog">
+    <header class="site-header">
+      <div class="container">
+        <a class="brand" href="./index.html">VideoBox Bridge</a>
+        <nav class="site-nav">
+          <a href="./index.html">Home</a>
+          <a href="./blog.html" aria-current="page">Blog</a>
+          <a href="./gallery.html">Video Gallery</a>
+          <a href="#" data-creator-link>Open Creator Tool</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Blog</p>
+          <h1>VideoBox Bridge posts</h1>
+          <p>
+            Updates, walkthroughs, and creator notes published as QDN document
+            resources.
+          </p>
+        </div>
+
+        <div id="owner-toolbar" class="owner-toolbar"></div>
+        <div id="blog-detail" class="detail-layout" aria-live="polite"></div>
+        <div id="blog-list" class="entry-stack" aria-live="polite"></div>
+        <div class="load-more-row">
+          <button id="blog-load-more" class="button button-secondary">
+            Load More
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <strong>VideoBox Bridge</strong>
+          <p>Qortal-native blog and video publishing layer.</p>
+        </div>
+        <div>
+          <a href="./index.html">Back to Home</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./assets/app.js"></script>
+  </body>
+</html>

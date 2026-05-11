@@ -16,9 +16,9 @@
         <a class="brand" href="./index.html">VideoBox Bridge</a>
         <nav class="site-nav">
           <a href="./index.html" aria-current="page">Home</a>
+          <a href="./blog.html">Blog</a>
           <a href="./gallery.html">Video Gallery</a>
-          <a href="./clean.html">Clean HTML Style</a>
-          <a href="qortal://APP/VideoBox-Bridge">Open Creator Tool</a>
+          <a href="#" data-creator-link>Open Creator Tool</a>
         </nav>
       </div>
     </header>
@@ -34,9 +34,13 @@
               practical path from web2 video sources into QDN publishing.
             </p>
             <div class="hero-actions">
-              <a class="button button-primary" href="./gallery.html">Open Gallery</a>
-              <a class="button button-secondary" href="qortal://APP/VideoBox-Bridge">Open Creator Tool</a>
-              <a class="button button-secondary" href="#posts">See Demo Posts</a>
+              <a class="button button-primary" href="./blog.html">Open Blog</a>
+              <a class="button button-primary" href="./gallery.html"
+                >Open Gallery</a
+              >
+              <a class="button button-secondary" href="#" data-creator-link
+                >Open Creator Tool</a
+              >
             </div>
           </div>
 
@@ -73,16 +77,41 @@
       <section class="section section-alt" id="posts">
         <div class="container">
           <div class="section-head">
-            <p class="eyebrow">Showcase</p>
-            <h2>Demo posts with embedded QDN videos</h2>
+            <p class="eyebrow">Latest</p>
+            <h2>Blog posts and newly published videos</h2>
             <p>
-              This page is designed to act like a simple blog. Update
-              <code>website/data/posts.json</code> and <code>website/data/videos.json</code>
-              to publish your own featured examples.
+              The website now works as a Qortal-native CMS layer. Owner-only
+              publishing controls appear when the site owner is authenticated.
             </p>
           </div>
 
-          <div id="featured-posts" class="post-stack" aria-live="polite"></div>
+          <div id="owner-toolbar" class="owner-toolbar"></div>
+
+          <div class="home-columns">
+            <section>
+              <div class="column-head">
+                <h3>Latest Blog Posts</h3>
+                <a href="./blog.html">View all</a>
+              </div>
+              <div
+                id="latest-posts"
+                class="entry-stack"
+                aria-live="polite"
+              ></div>
+            </section>
+
+            <section>
+              <div class="column-head">
+                <h3>Latest Videos</h3>
+                <a href="./gallery.html">View all</a>
+              </div>
+              <div
+                id="latest-videos"
+                class="entry-stack"
+                aria-live="polite"
+              ></div>
+            </section>
+          </div>
         </div>
       </section>
     </main>
@@ -96,7 +125,7 @@
           </p>
         </div>
         <div>
-          <a href="qortal://APP/VideoBox-Bridge">Open Creator Tool</a>
+          <a href="#" data-creator-link>Open Creator Tool</a>
         </div>
         <div>
           <a href="./gallery.html">Browse Gallery</a>

@@ -6,7 +6,7 @@ export const AppWrapper = () => {
   return (
     <GlobalProvider
       config={{
-        appName: 'VideoBox-Bridge', // change to your own
+        appName: 'Qortal-Video-Bridge',
         auth: {
           balanceSetting: {
             interval: 180000,
