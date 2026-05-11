@@ -97,6 +97,22 @@ const normalizePublishError = (caughtError: unknown) => {
     );
   }
 
+  if (typeof caughtError === 'object' && caughtError !== null) {
+    const record = caughtError as Record<string, unknown>;
+    const nestedError =
+      typeof record.error === 'object' && record.error !== null
+        ? (record.error as Record<string, unknown>)
+        : null;
+    const message =
+      (typeof record.message === 'string' && record.message) ||
+      (typeof nestedError?.message === 'string' && nestedError.message) ||
+      (typeof nestedError?.reason === 'string' && nestedError.reason);
+
+    if (message) {
+      return message;
+    }
+  }
+
   return caughtError instanceof Error
     ? caughtError.message
     : 'Failed to process the video.';
@@ -113,28 +129,13 @@ export const useVideoPublish = () => {
     [address, primaryName, publicKey]
   );
 
-  const publishMetadataResource = async (videoMetadata: VideoMetadata) => {
-    const base64 = await objectToBase64(videoMetadata);
-    const { title, description } = toVideoPublishPayload(videoMetadata);
-
-    await qortalRequest({
-      action: 'PUBLISH_QDN_RESOURCE',
-      service: 'JSON',
-      identifier: videoMetadata.identifier,
-      name: videoMetadata.publisher.name,
-      title: `${title} metadata`,
-      description: `Metadata for ${description}`,
-      filename: 'metadata.json',
-      data64: base64,
-    });
-  };
-
-  const publishVideoFile = async (
+  const publishVideoBundle = async (
     videoMetadata: VideoMetadata,
     downloadUrl: string,
     filename: string
   ) => {
     const { title, description } = toVideoPublishPayload(videoMetadata);
+    const metadataBase64 = await objectToBase64(videoMetadata);
 
     try {
       const fileResponse = await fetch(downloadUrl);
@@ -151,14 +152,27 @@ export const useVideoPublish = () => {
       });
 
       return qortalRequest({
-        action: 'PUBLISH_QDN_RESOURCE',
-        service: 'VIDEO',
-        identifier: videoMetadata.identifier,
-        name: videoMetadata.publisher.name,
-        title,
-        description,
-        filename,
-        file,
+        action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+        resources: [
+          {
+            service: 'VIDEO',
+            identifier: videoMetadata.identifier,
+            name: videoMetadata.publisher.name,
+            title,
+            description,
+            filename,
+            file,
+          },
+          {
+            service: 'JSON',
+            identifier: videoMetadata.identifier,
+            name: videoMetadata.publisher.name,
+            title: `${title} metadata`,
+            description: `Metadata for ${description}`,
+            filename: 'metadata.json',
+            data64: metadataBase64,
+          },
+        ],
       });
     } finally {
       await fetch(downloadUrl, {
@@ -239,38 +253,25 @@ export const useVideoPublish = () => {
       setJob({
         phase: 'waiting-for-approval',
         error: null,
-        message: 'Waiting for Qortal approval to publish the video file.',
-      });
-
-      const publishedVideoResponse = await publishVideoFile(
-        response.data.videoMetadata,
-        response.data.downloadUrl,
-        response.data.videoMetadata.localFilename
-      );
-
-      setJob({
-        phase: 'publishing-metadata',
-        error: null,
-        message: 'Publishing video metadata and updating your dashboard.',
+        message:
+          'Waiting for Qortal approval to publish the video file and metadata.',
       });
 
       const publishedVideoMetadata: VideoMetadata = {
         ...response.data.videoMetadata,
-        identifier:
-          publishedVideoResponse?.identifier ||
-          response.data.videoMetadata.identifier,
+        identifier: response.data.videoMetadata.identifier,
         qdn: {
           service: 'VIDEO',
-          name:
-            publishedVideoResponse?.name ||
-            response.data.videoMetadata.publisher.name,
-          identifier:
-            publishedVideoResponse?.identifier ||
-            response.data.videoMetadata.identifier,
+          name: response.data.videoMetadata.publisher.name,
+          identifier: response.data.videoMetadata.identifier,
         },
       };
 
-      await publishMetadataResource(publishedVideoMetadata);
+      await publishVideoBundle(
+        publishedVideoMetadata,
+        response.data.downloadUrl,
+        response.data.videoMetadata.localFilename
+      );
 
       setLastPublishedVideo(publishedVideoMetadata);
       setJob({

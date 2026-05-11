@@ -33,6 +33,8 @@ const YT_DLP_COOKIES_FILE = process.env.YT_DLP_COOKIES_FILE?.trim() || '';
 const YT_DLP_COOKIES_FROM_BROWSER =
   process.env.YT_DLP_COOKIES_FROM_BROWSER?.trim() || '';
 const YT_DLP_JS_RUNTIMES = process.env.YT_DLP_JS_RUNTIMES?.trim() || 'node';
+const YT_DLP_REMOTE_COMPONENTS =
+  process.env.YT_DLP_REMOTE_COMPONENTS?.trim() || '';
 const TRANSCODE_PROFILE =
   process.env.TRANSCODE_PROFILE?.trim() || 'workflow-test';
 const DEFAULT_TRANSCODE_PRESET =
@@ -70,6 +72,10 @@ const getYtDlpBaseArgs = () => {
 
   if (YT_DLP_JS_RUNTIMES) {
     args.push('--js-runtimes', YT_DLP_JS_RUNTIMES);
+  }
+
+  if (YT_DLP_REMOTE_COMPONENTS) {
+    args.push('--remote-components', YT_DLP_REMOTE_COMPONENTS);
   }
 
   if (YT_DLP_COOKIES_FILE) {
