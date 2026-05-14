@@ -12,6 +12,13 @@ const PAGE_SIZE = 5;
 const state = {
   blogOffset: 0,
   currentUser: { address: '', name: '', names: [] },
+  gallery: {
+    page: 1,
+    pageSize: 9,
+    playlist: '',
+    searchQuery: '',
+    sortOrder: 'newest',
+  },
   isOwner: false,
   posts: [],
   videos: [],
@@ -165,10 +172,14 @@ const normalizeVideoPost = (payload = {}, summary = {}) => {
       payload.summary ||
       toSummary(payload.description || ''),
     description: payload.description || payload.descriptionHtml || '',
+    descriptionText: payload.descriptionText || toPlainText(payload.description || payload.descriptionHtml || ''),
     thumbnailUrl: payload.thumbnailUrl || '',
     qdnPath: payload.qdnPath || buildQdnPath(payload.qdnVideo),
     qdnVideo: payload.qdnVideo || parseVideoResource(payload.sourceUrl) || null,
     sourceUrl: payload.sourceUrl || '',
+    performer: payload.performer || '',
+    playlist: payload.playlist || '',
+    publishedDate: payload.publishedDate || payload.created || summary.created || Date.now(),
     publisher: payload.publisher || payload.authorName || summary.name || '',
     duration: payload.duration || '',
     visibility: payload.visibility || 'Public',
@@ -339,6 +350,85 @@ const renderEntryCard = (item, type) => {
   `;
 };
 
+const formatDate = (value) => {
+  const date = new Date(value || Date.now());
+  if (Number.isNaN(date.getTime())) return 'No date selected';
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const truncate = (value = '', maxLength = 300) => {
+  const normalized = String(value || '').trim();
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, maxLength - 3).trim()}...`;
+};
+
+const getFilteredGalleryVideos = () => {
+  const searchQuery = state.gallery.searchQuery.toLowerCase().trim();
+  const playlist = state.gallery.playlist;
+  const sorted = [...state.videos].sort((a, b) => {
+    const left = Number(a.created || 0);
+    const right = Number(b.created || 0);
+    return state.gallery.sortOrder === 'oldest' ? left - right : right - left;
+  });
+
+  return sorted.filter((video) => {
+    const matchesPlaylist = !playlist || video.playlist === playlist;
+    const haystack = [
+      video.title,
+      video.description,
+      video.descriptionText,
+      video.excerpt,
+      video.performer,
+      video.playlist,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return matchesPlaylist && (!searchQuery || haystack.includes(searchQuery));
+  });
+};
+
+const renderVideoGalleryCard = (video) => {
+  const detailPath = getVideoDetailPath(video.id);
+  const description = truncate(
+    video.descriptionText || toPlainText(video.description) || video.excerpt || ''
+  );
+  const chatLink = buildChatLink(video);
+
+  return `
+    <article class="video-gallery-card">
+      <a class="video-card-media" href="${detailPath}" aria-label="Open ${escapeHtml(video.title)}">
+        ${
+          video.thumbnailUrl
+            ? `<img src="${escapeHtml(video.thumbnailUrl)}" alt="${escapeHtml(video.title)} thumbnail" />`
+            : createVideoMarkup(video, { controls: false })
+        }
+        <span class="play-badge">Play</span>
+      </a>
+      <div class="video-card-body">
+        <div>
+          <p class="meta-muted">${formatDate(video.publishedDate || video.created)}</p>
+          <h3>${escapeHtml(video.title || 'Untitled video')}</h3>
+        </div>
+        ${video.performer ? `<p class="performer">${escapeHtml(video.performer)}</p>` : ''}
+        ${video.playlist ? `<p class="playlist">${escapeHtml(video.playlist)}</p>` : ''}
+        <p>${escapeHtml(description || 'No description added yet.')}</p>
+        ${state.isOwner ? `<button class="icon-text-button" data-edit-video="${escapeHtml(video.id)}" type="button">Edit</button>` : ''}
+      </div>
+      <div class="video-card-actions">
+        <button type="button" data-like="video" data-id="${escapeHtml(video.id)}" title="Like">Like <span data-like-count="${escapeHtml(video.id)}">0</span></button>
+        <button type="button" data-copy="${escapeHtml(detailPath)}" title="Share">Share</button>
+        ${chatLink ? `<button type="button" data-copy="${escapeHtml(chatLink)}" title="Copy chat embed link">CHAT</button>` : ''}
+        <button type="button" data-tip-owner title="Send tip">Tip</button>
+        <button type="button" data-comments="video" data-id="${escapeHtml(video.id)}" title="Comments">Comments</button>
+      </div>
+    </article>
+  `;
+};
+
 const renderHome = () => {
   const postsContainer = query('#latest-posts');
   const videosContainer = query('#latest-videos');
@@ -402,9 +492,51 @@ const renderGallery = () => {
   const container = query('#gallery-grid');
   if (!container) return;
 
-  container.innerHTML = state.videos
-    .map((video) => renderEntryCard(video, 'video'))
-    .join('');
+  const playlistSelect = query('#video-playlist');
+  if (playlistSelect) {
+    const currentValue = playlistSelect.value || state.gallery.playlist;
+    const playlists = [...new Set(state.videos.map((video) => video.playlist).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    playlistSelect.innerHTML = [
+      '<option value="">All playlists</option>',
+      ...playlists.map(
+        (playlist) =>
+          `<option value="${escapeHtml(playlist)}">${escapeHtml(playlist)}</option>`
+      ),
+    ].join('');
+    playlistSelect.value = currentValue;
+  }
+
+  const videos = getFilteredGalleryVideos();
+  const totalPages = Math.max(1, Math.ceil(videos.length / state.gallery.pageSize));
+  state.gallery.page = Math.min(state.gallery.page, totalPages);
+  const start = (state.gallery.page - 1) * state.gallery.pageSize;
+  const pageVideos = videos.slice(start, start + state.gallery.pageSize);
+
+  container.innerHTML = pageVideos.length
+    ? pageVideos.map((video) => renderVideoGalleryCard(video)).join('')
+    : '<section class="empty-state">No videos found.</section>';
+  void hydrateGalleryLikeCounts(pageVideos);
+
+  const pageStatus = query('#video-page-status');
+  const prevButton = query('#video-prev-page');
+  const nextButton = query('#video-next-page');
+  if (pageStatus) pageStatus.textContent = `Page ${state.gallery.page} of ${totalPages}`;
+  if (prevButton) prevButton.disabled = state.gallery.page <= 1;
+  if (nextButton) nextButton.disabled = state.gallery.page >= totalPages;
+};
+
+const hydrateGalleryLikeCounts = async (videos) => {
+  await Promise.all(
+    videos.map(async (video) => {
+      const target = queryAll('[data-like-count]').find(
+        (node) => node.dataset.likeCount === video.id
+      );
+      if (!target) return;
+      target.textContent = String(await fetchLikeCount('video', video.id));
+    })
+  );
 };
 
 const renderVideoDetail = () => {
@@ -427,7 +559,7 @@ const renderVideoDetail = () => {
       <div class="detail-copy">
         <p class="eyebrow">${escapeHtml(video.category || 'Video')}</p>
         <h1>${escapeHtml(video.title)}</h1>
-        <p>${escapeHtml(video.description || video.excerpt || '')}</p>
+        <div class="rich-content">${video.description || escapeHtml(video.excerpt || '')}</div>
         <div class="meta-row">
           <span class="meta-chip">${escapeHtml(video.publisher || 'QDN Video')}</span>
           <span class="meta-chip">${escapeHtml(video.visibility || 'Public')}</span>
@@ -576,10 +708,14 @@ const publishVideoPost = async (form, existing = null) => {
     category: form.category,
     excerpt: form.excerpt || toSummary(form.description),
     description: form.description,
+    descriptionText: toPlainText(form.description),
     thumbnailUrl: form.thumbnailUrl,
     sourceUrl: form.videoLink,
     qdnVideo,
     qdnPath,
+    performer: form.performer || '',
+    playlist: form.playlist || '',
+    publishedDate: existing?.publishedDate || timestamp,
     publisher: state.currentUser.name,
     visibility: 'Public',
     authorName: state.currentUser.name,
@@ -703,6 +839,41 @@ const ownerToolbar = () => {
     : '';
 };
 
+const richTextField = ({ name, label, value = '', rows = 7, required = false }) => `
+  <label class="rich-label">${label}
+    <input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}" ${required ? 'required' : ''} />
+    <div class="rich-toolbar" data-rich-toolbar>
+      <button type="button" data-rich-command="bold">B</button>
+      <button type="button" data-rich-command="italic">I</button>
+      <button type="button" data-rich-command="underline">U</button>
+      <button type="button" data-rich-command="insertUnorderedList">List</button>
+      <button type="button" data-rich-command="formatBlock" data-rich-value="blockquote">Quote</button>
+      <button type="button" data-rich-link>Link</button>
+      <button type="button" data-rich-clear>Clear</button>
+    </div>
+    <div class="rich-editor" contenteditable="true" data-rich-editor data-rich-name="${escapeHtml(name)}" style="min-height:${Math.max(120, rows * 24)}px">${value || ''}</div>
+  </label>
+`;
+
+const syncRichTextEditors = (root = document) => {
+  root.querySelectorAll('[data-rich-editor]').forEach((editor) => {
+    const input = root.querySelector(`input[name="${editor.dataset.richName}"]`);
+    if (input) input.value = editor.innerHTML.trim();
+  });
+};
+
+const initRichTextEditors = (root = document) => {
+  root.querySelectorAll('[data-rich-editor]').forEach((editor) => {
+    editor.addEventListener('input', () => syncRichTextEditors(root));
+    editor.addEventListener('paste', (event) => {
+      event.preventDefault();
+      const text = event.clipboardData?.getData('text/plain') || '';
+      document.execCommand('insertText', false, text);
+      syncRichTextEditors(root);
+    });
+  });
+};
+
 const openBlogForm = (existing = null) => {
   openModal(`
     <h2>${existing ? 'Edit Blog Post' : 'New Blog Post'}</h2>
@@ -711,15 +882,24 @@ const openBlogForm = (existing = null) => {
       <label>Tagline<input name="tagline" value="${escapeHtml(existing?.tagline || 'Blog')}" /></label>
       <label>Thumbnail URL<input name="thumbnailUrl" value="${escapeHtml(existing?.thumbnailUrl || '')}" /></label>
       <label>Summary<textarea name="summary" rows="3">${escapeHtml(existing?.summary || '')}</textarea></label>
-      <label>Post content<textarea name="contentHtml" rows="10" required>${escapeHtml(existing?.contentHtml || '')}</textarea></label>
+      ${richTextField({
+        name: 'contentHtml',
+        label: 'Post content',
+        value: existing?.contentHtml || '',
+        rows: 10,
+        required: true,
+      })}
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Publish Post</button>
       </div>
     </form>
   `);
 
-  query('#blog-form').onsubmit = async (event) => {
+  const form = query('#blog-form');
+  initRichTextEditors(form);
+  form.onsubmit = async (event) => {
     event.preventDefault();
+    syncRichTextEditors(event.currentTarget);
     const formData = new FormData(event.currentTarget);
     await publishBlogPost(Object.fromEntries(formData.entries()), existing);
     closeModal();
@@ -737,21 +917,30 @@ const openVideoForm = (existing = null) => {
       <label>QDN URI, Q-Tube share link, or direct path<input name="videoLink" value="${escapeHtml(existing?.sourceUrl || existing?.qdnPath || '')}" /></label>
       <label>Upload video from computer<input name="videoFile" type="file" accept="video/*" /></label>
       <label>Summary<textarea name="excerpt" rows="3">${escapeHtml(existing?.excerpt || '')}</textarea></label>
-      <label>Description<textarea name="description" rows="7">${escapeHtml(existing?.description || '')}</textarea></label>
+      <label>Playlist<input name="playlist" value="${escapeHtml(existing?.playlist || '')}" /></label>
+      <label>Performer<input name="performer" value="${escapeHtml(existing?.performer || '')}" /></label>
+      ${richTextField({
+        name: 'description',
+        label: 'Description',
+        value: existing?.description || '',
+        rows: 7,
+      })}
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Publish Video Post</button>
       </div>
     </form>
   `);
 
-  query('#video-form').onsubmit = async (event) => {
+  const form = query('#video-form');
+  initRichTextEditors(form);
+  form.onsubmit = async (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    syncRichTextEditors(event.currentTarget);
+    const formData = new FormData(event.currentTarget);
     await publishVideoPost(
       {
         ...Object.fromEntries(formData.entries()),
-        videoFile: form.elements.videoFile.files[0] || null,
+        videoFile: event.currentTarget.elements.videoFile.files[0] || null,
       },
       existing
     );
@@ -808,15 +997,23 @@ const openCommentsModal = async (type, id) => {
       }
     </div>
     <form class="modal-form" id="comment-form">
-      <label>Add comment<textarea name="messageHtml" rows="5" required></textarea></label>
+      ${richTextField({
+        name: 'messageHtml',
+        label: 'Add comment',
+        rows: 5,
+        required: true,
+      })}
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Publish Comment</button>
       </div>
     </form>
   `);
 
-  query('#comment-form').onsubmit = async (event) => {
+  const form = query('#comment-form');
+  initRichTextEditors(form);
+  form.onsubmit = async (event) => {
     event.preventDefault();
+    syncRichTextEditors(event.currentTarget);
     const formData = new FormData(event.currentTarget);
     await publishComment({
       type,
@@ -840,7 +1037,13 @@ const openEditCommentModal = async (type, id, commentIdentifier) => {
   openModal(`
     <h2>Edit Comment</h2>
     <form class="modal-form" id="edit-comment-form">
-      <label>Comment<textarea name="messageHtml" rows="6" required>${escapeHtml(comment.messageHtml || comment.messageText || '')}</textarea></label>
+      ${richTextField({
+        name: 'messageHtml',
+        label: 'Comment',
+        value: comment.messageHtml || escapeHtml(comment.messageText || ''),
+        rows: 6,
+        required: true,
+      })}
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Save Comment</button>
         <button class="button button-secondary" type="button" data-comments="${type}" data-id="${escapeHtml(id)}">Back to Comments</button>
@@ -848,8 +1051,11 @@ const openEditCommentModal = async (type, id, commentIdentifier) => {
     </form>
   `);
 
-  query('#edit-comment-form').onsubmit = async (event) => {
+  const form = query('#edit-comment-form');
+  initRichTextEditors(form);
+  form.onsubmit = async (event) => {
     event.preventDefault();
+    syncRichTextEditors(event.currentTarget);
     const formData = new FormData(event.currentTarget);
     await publishComment({
       type,
@@ -877,6 +1083,40 @@ const bindGlobalActions = () => {
     const target = event.target.closest('button, a, [data-close-modal]');
     if (!target) return;
 
+    if (target.dataset.richCommand) {
+      event.preventDefault();
+      const panel = target.closest('.modal-panel');
+      const editor = target.closest('.rich-label')?.querySelector('[data-rich-editor]');
+      editor?.focus();
+      document.execCommand(
+        target.dataset.richCommand,
+        false,
+        target.dataset.richValue || null
+      );
+      syncRichTextEditors(panel || document);
+      return;
+    }
+    if (target.matches('[data-rich-link]')) {
+      event.preventDefault();
+      const panel = target.closest('.modal-panel');
+      const editor = target.closest('.rich-label')?.querySelector('[data-rich-editor]');
+      const url = prompt('Paste link URL');
+      if (url) {
+        editor?.focus();
+        document.execCommand('createLink', false, url);
+        syncRichTextEditors(panel || document);
+      }
+      return;
+    }
+    if (target.matches('[data-rich-clear]')) {
+      event.preventDefault();
+      const panel = target.closest('.modal-panel');
+      const editor = target.closest('.rich-label')?.querySelector('[data-rich-editor]');
+      editor?.focus();
+      document.execCommand('removeFormat', false, null);
+      syncRichTextEditors(panel || document);
+      return;
+    }
     if (target.matches('[data-close-modal]')) closeModal();
     if (target.matches('[data-open-blog-form]')) openBlogForm();
     if (target.matches('[data-open-video-form]')) openVideoForm();
@@ -902,6 +1142,30 @@ const bindGlobalActions = () => {
     if (target.dataset.copy)
       await navigator.clipboard.writeText(target.dataset.copy);
     if (target.matches('[data-tip-owner]')) await sendOwnerTip();
+  });
+
+  query('#video-search')?.addEventListener('input', (event) => {
+    state.gallery.searchQuery = event.target.value;
+    state.gallery.page = 1;
+    renderGallery();
+  });
+  query('#video-sort')?.addEventListener('change', (event) => {
+    state.gallery.sortOrder = event.target.value;
+    state.gallery.page = 1;
+    renderGallery();
+  });
+  query('#video-playlist')?.addEventListener('change', (event) => {
+    state.gallery.playlist = event.target.value;
+    state.gallery.page = 1;
+    renderGallery();
+  });
+  query('#video-prev-page')?.addEventListener('click', () => {
+    state.gallery.page = Math.max(1, state.gallery.page - 1);
+    renderGallery();
+  });
+  query('#video-next-page')?.addEventListener('click', () => {
+    state.gallery.page += 1;
+    renderGallery();
   });
 };
 
