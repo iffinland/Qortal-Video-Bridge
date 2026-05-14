@@ -1,4 +1,4 @@
-import { Box, Card, CardContent, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import type { VideoMetadata } from '../../types/video';
 import { VideoCard } from '../VideoCard';
 
@@ -6,6 +6,7 @@ interface VideoLibraryCardProps {
   deletingVideoId: string | null;
   editingVideo: (video: VideoMetadata) => void;
   isLoadingLibrary: boolean;
+  onAddVideo: () => void;
   onDelete: (video: VideoMetadata) => Promise<void>;
   primaryName?: string;
   videos: VideoMetadata[];
@@ -15,6 +16,7 @@ export const VideoLibraryCard = ({
   deletingVideoId,
   editingVideo,
   isLoadingLibrary,
+  onAddVideo,
   onDelete,
   primaryName,
   videos,
@@ -22,7 +24,21 @@ export const VideoLibraryCard = ({
   <Card sx={{ borderRadius: 4 }}>
     <CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
       <Box display="grid" gap={2}>
-        <Typography variant="h5">Your video library</Typography>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          alignItems={{ xs: 'flex-start', sm: 'center' }}
+          justifyContent="space-between"
+        >
+          <Typography variant="h5">Your video library</Typography>
+          <Button
+            variant="contained"
+            onClick={onAddVideo}
+            disabled={!primaryName}
+          >
+            Add Video
+          </Button>
+        </Stack>
 
         {!primaryName ? (
           <Typography color="text.secondary">
@@ -32,7 +48,7 @@ export const VideoLibraryCard = ({
           <Typography color="text.secondary">Loading your published videos...</Typography>
         ) : videos.length === 0 ? (
           <Typography color="text.secondary">
-            No published videos found yet. Import your first YouTube video to populate this library.
+            No published videos found yet. Import YouTube, upload a local video file, or add an existing QDN / Q-Tube video.
           </Typography>
         ) : (
           <Box

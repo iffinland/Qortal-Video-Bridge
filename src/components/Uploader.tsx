@@ -17,19 +17,26 @@ import {
   useImportQueue,
 } from '../hooks/useImportQueue';
 import { useUploaderForm } from '../hooks/useUploaderForm';
+import { useManualVideoPublish } from '../hooks/useManualVideoPublish';
 import { useVideoLibrary } from '../hooks/useVideoLibrary';
 import { useVideoPublish } from '../hooks/useVideoPublish';
 
+const AddVideoDialog = lazy(async () => ({
+  default: (await import('./AddVideoDialog')).AddVideoDialog,
+}));
 const EditVideoDialog = lazy(async () => ({
   default: (await import('./EditVideoDialog')).EditVideoDialog,
 }));
 
 const Uploader = () => {
+  const [addVideoOpen, setAddVideoOpen] = useState(false);
   const [librarySuccessMessage, setLibrarySuccessMessage] = useState<
     string | null
   >(null);
   const { canPublish, job, lastPublishedVideo, primaryName, publishVideo } =
     useVideoPublish();
+  const { isPublishingManualVideo, publishManualVideo } =
+    useManualVideoPublish();
   const {
     actionError,
     health,
@@ -150,6 +157,7 @@ const Uploader = () => {
         deletingVideoId={deletingVideoId}
         editingVideo={setEditingVideo}
         isLoadingLibrary={isLoadingLibrary}
+        onAddVideo={() => setAddVideoOpen(true)}
         onDelete={deleteVideo}
         primaryName={primaryName || undefined}
         videos={paginatedVideos}
@@ -165,6 +173,18 @@ const Uploader = () => {
       ) : null}
 
       <Suspense fallback={null}>
+        {addVideoOpen ? (
+          <AddVideoDialog
+            open={addVideoOpen}
+            isPublishing={isPublishingManualVideo}
+            onClose={() => setAddVideoOpen(false)}
+            onPublish={async (form) => {
+              const video = await publishManualVideo(form);
+              addVideo(video);
+              setLibrarySuccessMessage('Video added to your dashboard.');
+            }}
+          />
+        ) : null}
         {editingVideo ? (
           <EditVideoDialog
             open={Boolean(editingVideo)}

@@ -65,6 +65,39 @@ const canUseThumbnail = (value?: string) => {
   }
 };
 
+const copyTextWithFallback = async (value: string) => {
+  if (!value.trim()) {
+    throw new Error('Nothing to copy.');
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, textarea.value.length);
+
+  try {
+    if (document.execCommand('copy')) {
+      return;
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
+
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  throw new Error('Clipboard access is not available.');
+};
+
 export const VideoCard = ({
   mode = 'feed',
   onDelete,
@@ -89,7 +122,7 @@ export const VideoCard = ({
 
   const copyToClipboard = async (value: string, successMessage: string) => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyTextWithFallback(value);
       setFeedback({
         message: successMessage,
         severity: 'success',
@@ -287,15 +320,30 @@ export const VideoCard = ({
       </Suspense>
       <Snackbar
         open={Boolean(feedback)}
-        autoHideDuration={2600}
+        autoHideDuration={2800}
         onClose={() => setFeedback(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{
+          top: { xs: 18, md: 28 },
+          '& .MuiSnackbarContent-root': {
+            minWidth: { xs: 'calc(100vw - 32px)', sm: 440 },
+          },
+        }}
       >
         <Alert
           onClose={() => setFeedback(null)}
           severity={feedback?.severity || 'info'}
           variant="filled"
-          sx={{ width: '100%' }}
+          sx={{
+            width: '100%',
+            alignItems: 'center',
+            borderRadius: 3,
+            boxShadow: '0 22px 52px rgba(0, 0, 0, 0.38)',
+            fontSize: '1rem',
+            fontWeight: 800,
+            px: 2,
+            py: 1.5,
+          }}
         >
           {feedback?.message}
         </Alert>
