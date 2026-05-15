@@ -1,19 +1,19 @@
-# VideoBox Bridge Quick Start
+# Qortal Video Bridge Quick Start
 
-This guide is for a brand new tester.
+This starter kit contains everything needed to run Qortal Video Bridge with the local helper.
 
-Do these steps in order. Do not run `npm run build` inside the tester kit.
+The helper is only needed for YouTube importing. Adding a video from your computer, Q-Tube, or an existing QDN video link works without the helper.
 
-## 1. Install Requirements
+## 1. Install the required software
 
-Install these on the same computer:
+Install these first:
 
 - Qortal Hub
 - Node.js 22 or newer
-- `ffmpeg`
-- `yt-dlp`
+- ffmpeg
+- yt-dlp
 
-Check them:
+Check them in a terminal:
 
 ```bash
 node -v
@@ -22,146 +22,116 @@ ffmpeg -version
 yt-dlp --version
 ```
 
-## 2. Unpack the Tester Kit
+If one command is missing, install that tool before continuing.
+
+## 2. Unzip the starter kit
 
 Example:
 
 ```bash
-mkdir -p ~/videobox-test
-cd ~/videobox-test
-unzip videobox-bridge-tester-kit.zip
-cd tester-kit
+mkdir -p ~/qvb-starter
+cd ~/qvb-starter
+unzip qortal-video-bridge-starter-kit-v1.1.0.zip
+cd starter-kit
 ```
 
-After that, you should be inside the `tester-kit/` folder.
+## 3. Start the helper
 
-## 3. Install and Start the Helper
-
-Open the helper folder:
+From inside the `starter-kit` folder:
 
 ```bash
-cd ~/videobox-test/tester-kit/helper
+./start-helper.sh
 ```
 
-Install helper packages:
+The first start installs helper packages with `npm install`. Leave this terminal open while you use YouTube import.
+
+If you prefer manual commands:
 
 ```bash
+cd helper
 npm install
-```
-
-Create the helper config:
-
-```bash
 cp server/.env.example server/.env
-```
-
-Open the config:
-
-```bash
-nano server/.env
-```
-
-Use at least this:
-
-```env
-PORT=3001
-FFMPEG_BIN=ffmpeg
-YT_DLP_BIN=
-YT_DLP_COOKIES_FILE=
-YT_DLP_COOKIES_FROM_BROWSER=
-YT_DLP_JS_RUNTIMES=node
-TRANSCODE_PROFILE=workflow-test
-DEFAULT_TRANSCODE_PRESET=balanced
-MAX_ACTIVE_JOBS=1
-MAX_QUEUED_JOBS=2
-MAX_PREPARED_DOWNLOADS=6
-MAX_VIDEO_DURATION_SECONDS=7200
-DOWNLOAD_TTL_MS=1800000
-```
-
-Save and exit `nano`:
-
-- `Ctrl + O`
-- `Enter`
-- `Ctrl + X`
-
-Start the helper:
-
-```bash
 npm run server
 ```
 
-Leave that terminal open.
+## 4. Check helper status
 
-## 4. Check the Helper
-
-Open a second terminal and run:
+Open a second terminal:
 
 ```bash
 curl http://127.0.0.1:3001/health
 ```
 
-You want to see:
+Good result:
 
-- `ok: true`
-- `ytDlp.available: true`
-- `ffmpeg.available: true`
+- `"ok": true`
+- `ytDlp.available` is `true`
+- `ffmpeg.available` is `true`
 
-## 5. Publish the App
+If `yt-dlp` or `ffmpeg` is not found, edit `helper/server/.env` and set the full binary path.
 
-Do not build anything.
+Example:
 
-The tester kit already includes a ready q-app build here:
-
-```text
-~/videobox-test/tester-kit/app/dist
+```env
+FFMPEG_BIN=/usr/bin/ffmpeg
+YT_DLP_BIN=/usr/bin/yt-dlp
 ```
 
-Publish that `app/dist` folder to your local Qortal node.
+Restart the helper after changing `.env`.
 
-## 6. Open the App in Qortal Hub
+## 5. Publish the qApp
 
-In Qortal Hub:
+The ready qApp ZIP is in the starter kit root:
 
-1. Open the published q-app.
-2. Authenticate with your Qortal name.
-3. Check that the helper section shows `Ready`.
+```text
+qortal-video-bridge-app-v1.1.0.zip
+```
 
-## 7. First Safe Test
+Publish this ZIP in Qortal Hub under your own Qortal name as an app.
 
-Use this first:
+After publishing, open the app in Qortal Hub and authenticate with your Qortal name.
 
-- a short public YouTube video
-- preset: `Balanced`
-- metadata: `Public`
+## 6. First test
 
-Then:
+In the app:
 
-1. click `Process Video`
-2. wait for helper processing
-3. approve the Qortal publish popup
-4. confirm the video appears in the dashboard
+1. Confirm the helper status is green.
+2. Paste one short YouTube URL.
+3. Choose `Balanced`.
+4. Click `Add to Queue`.
+5. Wait for processing.
+6. Approve the Qortal publish windows.
+7. Confirm the video appears in the dashboard.
 
-## 8. If YouTube Blocks Extraction
+## 7. Add videos without the helper
+
+Use `Add video from computer or Q-Tube` when you want to add:
+
+- a video file from your computer
+- a Q-Tube share link
+- a Qortal Video Bridge QDN video link
+
+This does not require the helper.
+
+## 8. YouTube cookies
+
+Some YouTube videos need cookies.
 
 Edit:
 
 ```bash
-nano ~/videobox-test/tester-kit/helper/server/.env
+nano helper/server/.env
 ```
 
-Then try:
+Use browser cookies:
 
 ```env
 YT_DLP_COOKIES_FROM_BROWSER=firefox
 ```
 
-Write the browser name you actually use every day after the `=` sign.
-
-Examples:
+Other examples:
 
 ```env
-YT_DLP_COOKIES_FROM_BROWSER=firefox
 YT_DLP_COOKIES_FROM_BROWSER=chrome
 YT_DLP_COOKIES_FROM_BROWSER=chromium
 ```
@@ -172,23 +142,28 @@ Or use a cookies file:
 YT_DLP_COOKIES_FILE=/full/path/to/youtube-cookies.txt
 ```
 
-After changing `server/.env`, restart the helper:
+Restart the helper after changing `.env`.
 
-```bash
-cd ~/videobox-test/tester-kit/helper
-npm run server
-```
+## 9. Common problems
 
-## 9. Where Everything Is
+Helper is offline:
 
-- helper: `~/videobox-test/tester-kit/helper`
-- q-app build: `~/videobox-test/tester-kit/app/dist`
-- website demo: `~/videobox-test/tester-kit/website/website`
-- guides: `~/videobox-test/tester-kit/docs`
+- keep the helper terminal open
+- check `http://127.0.0.1:3001/health`
 
-## 10. If This Worked
+No Qortal publish window:
 
-Continue with:
+- make sure you opened the app inside Qortal Hub
+- make sure you are authenticated
+- make sure your account has a registered Qortal name
 
-- `docs/FULL-MANUAL.md`
-- `docs/TEST-CHECKLIST.md`
+YouTube import is slow:
+
+- use `Small` or `Balanced`
+- test with short videos first
+
+YouTube extraction fails:
+
+- update `yt-dlp`
+- add browser cookies or a cookies file
+
