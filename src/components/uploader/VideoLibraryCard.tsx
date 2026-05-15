@@ -31,13 +31,22 @@ export const VideoLibraryCard = ({
           justifyContent="space-between"
         >
           <Typography variant="h5">Your video library</Typography>
-          <Button
-            variant="contained"
-            onClick={onAddVideo}
-            disabled={!primaryName}
-          >
-            Add Video
-          </Button>
+          <Stack spacing={0.5} alignItems={{ xs: 'flex-start', sm: 'flex-end' }}>
+            <Button
+              variant="contained"
+              onClick={onAddVideo}
+              disabled={!primaryName}
+            >
+              Add video from your computer or Q-Tube
+            </Button>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ maxWidth: 360, textAlign: { xs: 'left', sm: 'right' } }}
+            >
+              Works instantly without installing or running the local helper.
+            </Typography>
+          </Stack>
         </Stack>
 
         {!primaryName ? (

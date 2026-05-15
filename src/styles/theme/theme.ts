@@ -1,6 +1,34 @@
-import { createTheme } from '@mui/material/styles';
+import { createTheme, type ThemeOptions } from '@mui/material/styles';
 
-const commonThemeOptions = {
+export const qvbPalette = {
+  bg: '#202d3f',
+  bgStart: '#273447',
+  bgMid: '#202d3f',
+  bgEnd: '#1b2635',
+  surface: '#26364a',
+  surfaceStrong: '#1f2d3f',
+  surfaceSoft: '#2d4056',
+  border: 'rgba(255, 255, 255, 0.14)',
+  borderStrong: 'rgba(255, 255, 255, 0.2)',
+  textMain: '#f8fafc',
+  textSoft: '#cbd5e1',
+  textMuted: '#aebdd0',
+  blue: '#3b82d0',
+  blueDark: '#2565a8',
+  blueLight: '#7db8f1',
+  blueSoft: 'rgba(59, 130, 208, 0.2)',
+  red: '#d95b63',
+  redDark: '#b73d48',
+  redLight: '#ff9ca4',
+  redSoft: 'rgba(217, 91, 99, 0.18)',
+  gold: '#e3b56f',
+  success: '#56c28b',
+  warning: '#e3b56f',
+  error: '#ff7b84',
+  cardGlow: '0 24px 50px rgba(4, 10, 22, 0.24)',
+};
+
+const commonThemeOptions: ThemeOptions = {
   typography: {
     fontFamily: ['Inter'].join(','),
     h1: {
@@ -54,66 +82,148 @@ const commonThemeOptions = {
       xl: 1536,
     },
   },
-  MuiDialog: {
-    styleOverrides: {
-      paper: {
-        backgroundImage: 'none',
+  components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        html: {
+          colorScheme: 'dark',
+        },
+        body: {
+          backgroundColor: qvbPalette.bg,
+          color: qvbPalette.textMain,
+        },
       },
     },
-  },
-  MuiPopover: {
-    styleOverrides: {
-      paper: {
-        backgroundImage: 'none',
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          backgroundImage: 'none',
+          backgroundColor: qvbPalette.surfaceStrong,
+        },
+      },
+    },
+    MuiPopover: {
+      styleOverrides: {
+        paper: {
+          backgroundImage: 'none',
+          backgroundColor: qvbPalette.surfaceStrong,
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          backgroundColor: qvbPalette.surfaceStrong,
+          color: qvbPalette.textMain,
+          border: `1px solid ${qvbPalette.border}`,
+        },
+      },
+    },
+    MuiTextField: {
+      defaultProps: {
+        variant: 'outlined',
+      },
+    },
+    MuiInputBase: {
+      styleOverrides: {
+        root: {
+          color: qvbPalette.textMain,
+        },
+      },
+    },
+    MuiInputLabel: {
+      styleOverrides: {
+        root: {
+          color: qvbPalette.textMuted,
+          '&.Mui-focused': {
+            color: qvbPalette.blueLight,
+          },
+        },
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          backgroundColor: qvbPalette.surface,
+          '& fieldset': {
+            borderColor: qvbPalette.border,
+          },
+          '&:hover fieldset': {
+            borderColor: qvbPalette.borderStrong,
+          },
+          '&.Mui-focused fieldset': {
+            borderColor: qvbPalette.blueLight,
+          },
+        },
+      },
+    },
+    MuiFilledInput: {
+      styleOverrides: {
+        root: {
+          backgroundColor: qvbPalette.surface,
+          '&:hover': {
+            backgroundColor: qvbPalette.surfaceSoft,
+          },
+          '&.Mui-focused': {
+            backgroundColor: qvbPalette.surfaceSoft,
+          },
+        },
+      },
+    },
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          backgroundColor: qvbPalette.surface,
+          color: qvbPalette.textMain,
+        },
+      },
+    },
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          backgroundImage: 'none',
+        },
       },
     },
   },
 };
 
-const lightTheme = createTheme({
-  ...commonThemeOptions,
-  palette: {
-    mode: 'light',
-    primary: {
-      main: 'rgb(63, 81, 181)',
-      dark: 'rgb(113, 198, 212)',
-      light: 'rgb(180, 200, 235)',
-    },
-    secondary: {
-      main: 'rgba(194, 222, 236, 1)',
-    },
-    background: {
-      default: 'rgba(250, 250, 250, 1)',
-      paper: 'rgb(220, 220, 220)', // darker card background
-    },
-    text: {
-      primary: 'rgba(0, 0, 0, 0.87)', // 87% black (slightly softened)
-      secondary: 'rgba(0, 0, 0, 0.6)', // 60% black
-    },
-  },
-});
-
-const darkTheme = createTheme({
+const qvbThemeOptions: ThemeOptions = {
   ...commonThemeOptions,
   palette: {
     mode: 'dark',
     primary: {
-      main: 'rgb(100, 155, 240)',
-      dark: 'rgb(45, 92, 201)',
-      light: 'rgb(130, 185, 255)',
+      main: qvbPalette.blue,
+      dark: qvbPalette.blueDark,
+      light: qvbPalette.blueLight,
     },
     secondary: {
-      main: 'rgb(69, 173, 255)',
+      main: qvbPalette.red,
+      dark: qvbPalette.redDark,
+      light: qvbPalette.redLight,
     },
     background: {
-      default: 'rgb(49, 51, 56)',
-      paper: 'rgb(62, 64, 68)',
+      default: qvbPalette.bg,
+      paper: qvbPalette.surface,
     },
     text: {
-      primary: 'rgb(255, 255, 255)',
-      secondary: 'rgb(179, 179, 179)',
+      primary: qvbPalette.textMain,
+      secondary: qvbPalette.textSoft,
+      disabled: qvbPalette.textMuted,
+    },
+    success: {
+      main: qvbPalette.success,
+    },
+    warning: {
+      main: qvbPalette.warning,
+    },
+    error: {
+      main: qvbPalette.error,
     },
   },
-});
+};
+
+const lightTheme = createTheme(qvbThemeOptions);
+const darkTheme = createTheme(qvbThemeOptions);
 
 export { lightTheme, darkTheme };

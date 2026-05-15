@@ -158,10 +158,9 @@ export const VideoCard = ({
           height: '100%',
           borderRadius: 4,
           overflow: 'hidden',
-          background:
-            'linear-gradient(180deg, rgba(28, 35, 46, 0.92), rgba(18, 24, 34, 0.92))',
+          background: 'linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           borderColor: 'var(--vb-border)',
-          boxShadow: '0 16px 38px rgba(4, 10, 22, 0.18)',
+          boxShadow: 'var(--vb-card-glow)',
           position: 'relative',
           '&::before': {
             content: '""',
@@ -169,7 +168,7 @@ export const VideoCard = ({
             inset: 0,
             pointerEvents: 'none',
             background:
-              'linear-gradient(180deg, rgba(255,255,255,0.04), transparent 28%, transparent 72%, rgba(255,255,255,0.02))',
+              'linear-gradient(180deg, rgba(255,255,255,0.035), transparent 28%, transparent 72%, rgba(255,255,255,0.02))',
           },
         }}
       >
@@ -177,7 +176,7 @@ export const VideoCard = ({
           sx={{
             position: 'relative',
             aspectRatio: '16 / 9',
-            backgroundColor: '#08101d',
+            backgroundColor: 'var(--vb-surface-strong)',
             backgroundImage: thumbnailUrl ? `url(${thumbnailUrl})` : 'none',
             backgroundSize: 'cover',
             backgroundPosition: 'center',
@@ -192,7 +191,7 @@ export const VideoCard = ({
               display: 'grid',
               placeItems: 'center',
               background:
-                'linear-gradient(180deg, rgba(16, 22, 32, 0.18), rgba(10, 16, 24, 0.78))',
+                'linear-gradient(180deg, rgba(31, 45, 63, 0.16), rgba(31, 45, 63, 0.72))',
             }}
           >
             <IconButton
@@ -201,7 +200,7 @@ export const VideoCard = ({
                 height: 72,
                 color: 'common.white',
                 background:
-                  'linear-gradient(135deg, rgba(207, 73, 82, 0.58), rgba(47, 121, 200, 0.48))',
+                  'linear-gradient(135deg, var(--vb-red), var(--vb-blue))',
               }}
             >
               <PlayCircleOutlineRoundedIcon sx={{ fontSize: 42 }} />
@@ -269,7 +268,7 @@ export const VideoCard = ({
               sx={{
                 mt: 0.5,
                 pt: 1.25,
-                borderTop: '1px solid rgba(255,255,255,0.08)',
+                borderTop: '1px solid var(--vb-border)',
               }}
             >
               <Button

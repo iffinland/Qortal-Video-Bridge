@@ -119,7 +119,7 @@ export const ImportQueueCard = ({
                       border: '1px solid var(--vb-border)',
                       borderRadius: 3,
                       p: 1.5,
-                      backgroundColor: 'rgba(255,255,255,0.04)',
+                      backgroundColor: 'var(--vb-surface-soft)',
                     }}
                   >
                     <Stack spacing={1}>

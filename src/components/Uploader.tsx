@@ -178,6 +178,7 @@ const Uploader = () => {
             open={addVideoOpen}
             isPublishing={isPublishingManualVideo}
             onClose={() => setAddVideoOpen(false)}
+            playlists={sortedVideos.map((video) => video.playlist || '').filter(Boolean)}
             onPublish={async (form) => {
               const video = await publishManualVideo(form);
               addVideo(video);

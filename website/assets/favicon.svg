@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="qvb-favicon-bg" x1="10" y1="8" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d95b63"/>
+      <stop offset="1" stop-color="#3b82d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#1f2d3f"/>
+  <rect x="7" y="7" width="50" height="50" rx="12" fill="url(#qvb-favicon-bg)"/>
+  <path d="M25 19.5v25l21-12.5-21-12.5Z" fill="#f8fafc"/>
+  <path d="M16 17h10v5h-10v-5Zm0 25h10v5h-10v-5Z" fill="#f8fafc" opacity=".88"/>
+</svg>

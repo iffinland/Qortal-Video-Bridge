@@ -6,6 +6,7 @@ const VIDEO_POST_PREFIX = 'qvb_video_';
 const COMMENT_PREFIX = 'qvb_comment_';
 const LIKE_PREFIX = 'qvb_like_';
 const DOCUMENT_SERVICE = 'DOCUMENT';
+const THUMBNAIL_SERVICE = 'THUMBNAIL';
 const VIDEO_SERVICE = 'VIDEO';
 const PAGE_SIZE = 5;
 
@@ -55,6 +56,14 @@ const sanitizeIdentifierSegment = (value = '') =>
     .slice(0, 36);
 
 const createShortId = () => Math.random().toString(36).slice(2, 10);
+
+const fileToDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read selected file.'));
+    reader.readAsDataURL(file);
+  });
 
 const encodeObjectToBase64 = (payload) =>
   btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
@@ -659,6 +668,7 @@ const publishBlogPost = async (form, existing = null) => {
     summary: form.summary || toSummary(form.contentHtml),
     contentHtml: form.contentHtml,
     thumbnailUrl: form.thumbnailUrl,
+    attachments: JSON.parse(form.attachmentsJson || '[]'),
     authorName: state.currentUser.name,
     authorAddress: state.currentUser.address,
     created: existing?.created || timestamp,
@@ -679,6 +689,22 @@ const publishVideoPost = async (form, existing = null) => {
     existing?.identifier || buildIdentifier(VIDEO_POST_PREFIX, form.title);
   let qdnVideo = parseVideoResource(form.videoLink);
   let qdnPath = qdnVideo ? buildQdnPath(qdnVideo) : form.videoLink;
+  let thumbnailUrl = form.thumbnailUrl || existing?.thumbnailUrl || '';
+
+  if (form.thumbnailFile) {
+    const thumbnailIdentifier = `${identifier}_thumbnail`;
+    await requestQortal({
+      action: 'PUBLISH_QDN_RESOURCE',
+      name: state.currentUser.name,
+      service: THUMBNAIL_SERVICE,
+      identifier: thumbnailIdentifier,
+      title: `${form.title} thumbnail`,
+      description: `Thumbnail for ${form.title}`,
+      filename: form.thumbnailFile.name,
+      file: form.thumbnailFile,
+    });
+    thumbnailUrl = `/arbitrary/${THUMBNAIL_SERVICE}/${encodeURIComponent(state.currentUser.name)}/${encodeURIComponent(thumbnailIdentifier)}`;
+  }
 
   if (form.videoFile) {
     const videoIdentifier = `${identifier}_asset`;
@@ -709,13 +735,14 @@ const publishVideoPost = async (form, existing = null) => {
     excerpt: form.excerpt || toSummary(form.description),
     description: form.description,
     descriptionText: toPlainText(form.description),
-    thumbnailUrl: form.thumbnailUrl,
+    thumbnailUrl,
     sourceUrl: form.videoLink,
     qdnVideo,
     qdnPath,
     performer: form.performer || '',
-    playlist: form.playlist || '',
-    publishedDate: existing?.publishedDate || timestamp,
+    playlist: form.newPlaylist || form.playlist || '',
+    publishedDate: form.publishedDate || existing?.publishedDate || timestamp,
+    sourceType: form.sourceType || 'bridge',
     publisher: state.currentUser.name,
     visibility: 'Public',
     authorName: state.currentUser.name,
@@ -855,6 +882,40 @@ const richTextField = ({ name, label, value = '', rows = 7, required = false }) 
   </label>
 `;
 
+const discussionComposerField = ({ name, value = '', placeholder = '' }) => `
+  <label class="composer-label">Post content</label>
+  <input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}" />
+  <input type="hidden" name="attachmentsJson" value="[]" />
+  <div class="discussion-composer" data-discussion-composer>
+    <div class="composer-toolbar">
+      <button type="button" data-insert-snippet="<h2>Heading</h2>">H2</button>
+      <button type="button" data-insert-snippet="<h3>Heading</h3>">H3</button>
+      <button type="button" data-insert-snippet="<strong>Bold text</strong>">Bold</button>
+      <button type="button" data-insert-snippet="<em>Italic text</em>">Italic</button>
+      <button type="button" data-insert-snippet="<u>Underlined text</u>">Underline</button>
+      <button type="button" data-insert-snippet="<blockquote>Quote</blockquote>">Quote</button>
+      <button type="button" data-insert-snippet="<code>inline code</code>">Inline Code</button>
+      <button type="button" data-insert-snippet="<pre><code>code block</code></pre>">Code Block</button>
+      <button type="button" data-insert-snippet="<ul><li>List item</li></ul>">Bullet List</button>
+      <button type="button" data-insert-snippet="<ol><li>List item</li></ol>">Numbered List</button>
+      <button type="button" data-discussion-link>Link</button>
+    </div>
+    <div class="composer-toolbar secondary">
+      <button type="button" data-insert-snippet="<span style=&quot;color:#2563EB;&quot;>Blue text</span>">Blue</button>
+      <button type="button" data-insert-snippet="<span style=&quot;color:#16A34A;&quot;>Green text</span>">Green</button>
+      <button type="button" data-insert-snippet="<span style=&quot;color:#DC2626;&quot;>Red text</span>">Red</button>
+      <button type="button" data-discussion-image>Add Image</button>
+      <button type="button" data-discussion-attachment>Add Attachment</button>
+      <input class="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-discussion-image-input />
+      <input class="hidden-input" type="file" multiple data-discussion-attachment-input />
+    </div>
+    <p class="composer-help">Image limits are checked before insert. Attachments are listed in metadata for this post.</p>
+    <textarea data-discussion-editor rows="12" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value)}</textarea>
+    <div class="composer-attachments" data-discussion-attachments hidden></div>
+    <p class="composer-help">Supported content: headings, bold, italic, underline, quote, code, lists, colors, images, links and attachments.</p>
+  </div>
+`;
+
 const syncRichTextEditors = (root = document) => {
   root.querySelectorAll('[data-rich-editor]').forEach((editor) => {
     const input = root.querySelector(`input[name="${editor.dataset.richName}"]`);
@@ -874,20 +935,113 @@ const initRichTextEditors = (root = document) => {
   });
 };
 
+const insertIntoTextarea = (textarea, snippet) => {
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  textarea.value = `${textarea.value.slice(0, start)}${snippet}${textarea.value.slice(end)}`;
+  const cursor = start + snippet.length;
+  textarea.focus();
+  textarea.setSelectionRange(cursor, cursor);
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+const syncDiscussionComposer = (root = document) => {
+  root.querySelectorAll('[data-discussion-composer]').forEach((composer) => {
+    const textarea = composer.querySelector('[data-discussion-editor]');
+    const input = root.querySelector('input[name="contentHtml"]');
+    if (textarea && input) input.value = textarea.value.trim();
+  });
+};
+
+const initDiscussionComposer = (root = document) => {
+  root.querySelectorAll('[data-discussion-composer]').forEach((composer) => {
+    const textarea = composer.querySelector('[data-discussion-editor]');
+    const imageInput = composer.querySelector('[data-discussion-image-input]');
+    const attachmentInput = composer.querySelector('[data-discussion-attachment-input]');
+    const attachmentList = composer.querySelector('[data-discussion-attachments]');
+    const attachmentsInput = root.querySelector('input[name="attachmentsJson"]');
+    const attachments = [];
+
+    textarea?.addEventListener('input', () => syncDiscussionComposer(root));
+    imageInput?.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || !textarea) return;
+      if (!file.type.startsWith('image/')) return;
+      if (file.size > 2 * 1024 * 1024) {
+        window.alert('Image is too large. Maximum allowed size is 2 MB.');
+        return;
+      }
+      const dataUrl = await fileToDataUrl(file);
+      insertIntoTextarea(
+        textarea,
+        `<figure><img src="${dataUrl}" alt="${escapeHtml(file.name)}" /><figcaption>${escapeHtml(file.name)}</figcaption></figure>`
+      );
+    });
+    attachmentInput?.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      files.forEach((file) => {
+        attachments.push({
+          filename: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size,
+        });
+      });
+      if (attachmentsInput) attachmentsInput.value = JSON.stringify(attachments);
+      if (attachmentList) {
+        attachmentList.hidden = attachments.length === 0;
+        attachmentList.innerHTML = attachments
+          .map(
+            (attachment) =>
+              `<div class="attachment-chip">${escapeHtml(attachment.filename)} <span>${escapeHtml(attachment.mimeType)} · ${Math.round(attachment.size / 1024)} KB</span></div>`
+          )
+          .join('');
+      }
+    });
+  });
+};
+
+const getWebsitePlaylists = () =>
+  [...new Set(state.videos.map((video) => video.playlist).filter(Boolean))].sort(
+    (a, b) => a.localeCompare(b)
+  );
+
+const initVideoSourceTabs = (form) => {
+  const input = form.querySelector('input[name="sourceType"]');
+  const buttons = Array.from(form.querySelectorAll('[data-video-source]'));
+  const linkSection = form.querySelector('[data-video-section="link"]');
+  const uploadSection = form.querySelector('[data-video-section="upload"]');
+
+  const setSourceType = (sourceType) => {
+    input.value = sourceType;
+    buttons.forEach((button) => {
+      button.classList.toggle('active-source', button.dataset.videoSource === sourceType);
+    });
+    if (linkSection) linkSection.hidden = sourceType === 'upload';
+    if (uploadSection) uploadSection.hidden = sourceType !== 'upload';
+  };
+
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => setSourceType(button.dataset.videoSource));
+  });
+  setSourceType(input.value || 'bridge');
+};
+
 const openBlogForm = (existing = null) => {
   openModal(`
     <h2>${existing ? 'Edit Blog Post' : 'New Blog Post'}</h2>
     <form class="modal-form" id="blog-form">
-      <label>Title<input name="title" required value="${escapeHtml(existing?.title || '')}" /></label>
-      <label>Tagline<input name="tagline" value="${escapeHtml(existing?.tagline || 'Blog')}" /></label>
+      <div class="modal-grid">
+        <label>Title<input name="title" required value="${escapeHtml(existing?.title || '')}" /></label>
+        <label>Tagline<input name="tagline" value="${escapeHtml(existing?.tagline || 'Blog')}" /></label>
+      </div>
       <label>Thumbnail URL<input name="thumbnailUrl" value="${escapeHtml(existing?.thumbnailUrl || '')}" /></label>
       <label>Summary<textarea name="summary" rows="3">${escapeHtml(existing?.summary || '')}</textarea></label>
-      ${richTextField({
+      ${discussionComposerField({
         name: 'contentHtml',
-        label: 'Post content',
         value: existing?.contentHtml || '',
-        rows: 10,
-        required: true,
+        placeholder: 'Write the post content...',
       })}
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Publish Post</button>
@@ -896,10 +1050,10 @@ const openBlogForm = (existing = null) => {
   `);
 
   const form = query('#blog-form');
-  initRichTextEditors(form);
+  initDiscussionComposer(form);
   form.onsubmit = async (event) => {
     event.preventDefault();
-    syncRichTextEditors(event.currentTarget);
+    syncDiscussionComposer(event.currentTarget);
     const formData = new FormData(event.currentTarget);
     await publishBlogPost(Object.fromEntries(formData.entries()), existing);
     closeModal();
@@ -908,17 +1062,41 @@ const openBlogForm = (existing = null) => {
 };
 
 const openVideoForm = (existing = null) => {
+  const playlists = getWebsitePlaylists();
   openModal(`
     <h2>${existing ? 'Edit Video Post' : 'New Video Post'}</h2>
     <form class="modal-form" id="video-form">
-      <label>Title<input name="title" required value="${escapeHtml(existing?.title || '')}" /></label>
+      <input type="hidden" name="sourceType" value="${escapeHtml(existing?.sourceType || 'bridge')}" />
+      <div class="source-tabs">
+        <button type="button" data-video-source="qtube">Q-Tube link</button>
+        <button type="button" data-video-source="bridge">Qortal Video Bridge</button>
+        <button type="button" data-video-source="upload">Upload file</button>
+      </div>
+      <p class="field-hint">Upload publishes a VIDEO resource. Q-Tube and Bridge links reuse an existing QDN video resource.</p>
+      <div data-video-section="link">
+        <label>Video link<input name="videoLink" value="${escapeHtml(existing?.sourceUrl || existing?.qdnPath || '')}" placeholder="qortal://VIDEO/Qortal-Video-Bridge/qvb-example" /></label>
+      </div>
+      <div data-video-section="upload" hidden>
+        <label>Video file<input name="videoFile" type="file" accept="video/*" /></label>
+      </div>
+      <div class="modal-grid">
+        <label>Thumbnail image<input name="thumbnailFile" type="file" accept="image/*" /></label>
+        <label>Published date<input name="publishedDate" type="date" value="${escapeHtml(existing?.publishedDate ? String(existing.publishedDate).slice(0, 10) : '')}" /></label>
+      </div>
+      <div class="modal-grid">
+        <label>Title<input name="title" required value="${escapeHtml(existing?.title || '')}" /></label>
+        <label>Performer<input name="performer" value="${escapeHtml(existing?.performer || '')}" placeholder="Performer or creator" /></label>
+      </div>
+      <div class="modal-grid">
+        <label>Playlist<select name="playlist">
+          <option value="">No playlist</option>
+          ${playlists.map((playlist) => `<option value="${escapeHtml(playlist)}" ${playlist === existing?.playlist ? 'selected' : ''}>${escapeHtml(playlist)}</option>`).join('')}
+        </select></label>
+        <label>New playlist<input name="newPlaylist" placeholder="Create a playlist" /></label>
+      </div>
       <label>Category<input name="category" value="${escapeHtml(existing?.category || 'Video')}" /></label>
       <label>Thumbnail URL<input name="thumbnailUrl" value="${escapeHtml(existing?.thumbnailUrl || '')}" /></label>
-      <label>QDN URI, Q-Tube share link, or direct path<input name="videoLink" value="${escapeHtml(existing?.sourceUrl || existing?.qdnPath || '')}" /></label>
-      <label>Upload video from computer<input name="videoFile" type="file" accept="video/*" /></label>
       <label>Summary<textarea name="excerpt" rows="3">${escapeHtml(existing?.excerpt || '')}</textarea></label>
-      <label>Playlist<input name="playlist" value="${escapeHtml(existing?.playlist || '')}" /></label>
-      <label>Performer<input name="performer" value="${escapeHtml(existing?.performer || '')}" /></label>
       ${richTextField({
         name: 'description',
         label: 'Description',
@@ -933,6 +1111,7 @@ const openVideoForm = (existing = null) => {
 
   const form = query('#video-form');
   initRichTextEditors(form);
+  initVideoSourceTabs(form);
   form.onsubmit = async (event) => {
     event.preventDefault();
     syncRichTextEditors(event.currentTarget);
@@ -941,6 +1120,8 @@ const openVideoForm = (existing = null) => {
       {
         ...Object.fromEntries(formData.entries()),
         videoFile: event.currentTarget.elements.videoFile.files[0] || null,
+        thumbnailFile:
+          event.currentTarget.elements.thumbnailFile.files[0] || null,
       },
       existing
     );
@@ -1080,8 +1261,59 @@ const sendOwnerTip = async () => {
 
 const bindGlobalActions = () => {
   document.addEventListener('click', async (event) => {
-    const target = event.target.closest('button, a, [data-close-modal]');
+    const clickedElement = event.target;
+    if (
+      clickedElement instanceof HTMLElement &&
+      clickedElement.matches('[data-close-modal]')
+    ) {
+      closeModal();
+      return;
+    }
+
+    const target = clickedElement instanceof HTMLElement
+      ? clickedElement.closest('button, a')
+      : null;
     if (!target) return;
+
+    if (target.dataset.insertSnippet) {
+      event.preventDefault();
+      const textarea = target
+        .closest('[data-discussion-composer]')
+        ?.querySelector('[data-discussion-editor]');
+      if (textarea) insertIntoTextarea(textarea, target.dataset.insertSnippet);
+      return;
+    }
+    if (target.matches('[data-discussion-link]')) {
+      event.preventDefault();
+      const textarea = target
+        .closest('[data-discussion-composer]')
+        ?.querySelector('[data-discussion-editor]');
+      const url = prompt('Paste link URL');
+      const label = prompt('Link text') || url;
+      if (textarea && url) {
+        insertIntoTextarea(
+          textarea,
+          `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
+        );
+      }
+      return;
+    }
+    if (target.matches('[data-discussion-image]')) {
+      event.preventDefault();
+      target
+        .closest('[data-discussion-composer]')
+        ?.querySelector('[data-discussion-image-input]')
+        ?.click();
+      return;
+    }
+    if (target.matches('[data-discussion-attachment]')) {
+      event.preventDefault();
+      target
+        .closest('[data-discussion-composer]')
+        ?.querySelector('[data-discussion-attachment-input]')
+        ?.click();
+      return;
+    }
 
     if (target.dataset.richCommand) {
       event.preventDefault();
@@ -1117,7 +1349,6 @@ const bindGlobalActions = () => {
       syncRichTextEditors(panel || document);
       return;
     }
-    if (target.matches('[data-close-modal]')) closeModal();
     if (target.matches('[data-open-blog-form]')) openBlogForm();
     if (target.matches('[data-open-video-form]')) openVideoForm();
     if (target.dataset.editBlog)

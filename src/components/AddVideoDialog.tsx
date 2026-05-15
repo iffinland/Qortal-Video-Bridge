@@ -5,6 +5,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   Stack,
   TextField,
   ToggleButton,
@@ -12,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import type { MouseEvent } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ManualVideoForm,
   ManualVideoSourceType,
@@ -23,12 +24,18 @@ interface AddVideoDialogProps {
   onClose: () => void;
   onPublish: (form: ManualVideoForm) => Promise<void>;
   open: boolean;
+  playlists: string[];
 }
 
 const initialForm: ManualVideoForm = {
   description: '',
+  newPlaylist: '',
+  performer: '',
+  playlist: '',
+  publishedDate: '',
   sourceType: 'upload',
   sourceUrl: '',
+  thumbnailFile: null,
   thumbnailUrl: '',
   title: '',
   videoFile: null,
@@ -39,9 +46,14 @@ export const AddVideoDialog = ({
   onClose,
   onPublish,
   open,
+  playlists,
 }: AddVideoDialogProps) => {
   const [form, setForm] = useState<ManualVideoForm>(initialForm);
   const [error, setError] = useState<string | null>(null);
+  const playlistOptions = useMemo(
+    () => Array.from(new Set(playlists.filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [playlists]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -99,7 +111,7 @@ export const AddVideoDialog = ({
       PaperProps={{
         sx: {
           background:
-            'radial-gradient(circle at top left, rgba(207, 73, 82, 0.1), transparent 28%), radial-gradient(circle at top right, rgba(47, 121, 200, 0.12), transparent 32%), linear-gradient(180deg, rgba(20, 27, 39, 0.98), rgba(14, 20, 31, 0.98))',
+            'radial-gradient(circle at top left, var(--vb-red-soft), transparent 28%), radial-gradient(circle at top right, var(--vb-blue-soft), transparent 32%), linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           color: 'var(--vb-text-main)',
           border: '1px solid var(--vb-border)',
         },
@@ -123,13 +135,14 @@ export const AddVideoDialog = ({
               },
             }}
           >
+            <ToggleButton value="qtube">Q-Tube link</ToggleButton>
+            <ToggleButton value="bridge">Qortal Video Bridge</ToggleButton>
             <ToggleButton value="upload">Upload file</ToggleButton>
-            <ToggleButton value="qdn-link">QDN / Q-Tube link</ToggleButton>
           </ToggleButtonGroup>
 
           <Typography variant="body2" color="text.secondary">
-            Upload publishes a VIDEO resource and Bridge metadata. QDN / Q-Tube
-            link only adds Bridge metadata and reuses an existing video resource.
+            Upload publishes a VIDEO resource and Bridge metadata. Q-Tube and
+            Bridge links add Bridge metadata and reuse an existing video resource.
           </Typography>
 
           {form.sourceType === 'upload' ? (
@@ -152,13 +165,50 @@ export const AddVideoDialog = ({
             </Stack>
           ) : (
             <TextField
-              label="QDN or Q-Tube video link"
+              label={
+                form.sourceType === 'bridge'
+                  ? 'Qortal Video Bridge QDN URI'
+                  : 'Q-Tube video link'
+              }
               value={form.sourceUrl}
               onChange={(event) => updateForm('sourceUrl', event.target.value)}
-              placeholder="qortal://VIDEO/Qortal-Video-Bridge/qvb-example"
+              placeholder={
+                form.sourceType === 'bridge'
+                  ? 'qortal://VIDEO/Qortal-Video-Bridge/qvb-example'
+                  : 'qortal://APP/Q-Tube/video/name/identifier'
+              }
               fullWidth
             />
           )}
+
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+            <Stack spacing={0.75} sx={{ flex: 1 }}>
+              <Button variant="outlined" component="label" disabled={isPublishing}>
+                {form.thumbnailFile
+                  ? form.thumbnailFile.name
+                  : 'Choose thumbnail image'}
+                <input
+                  hidden
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) =>
+                    updateForm('thumbnailFile', event.target.files?.[0] || null)
+                  }
+                />
+              </Button>
+              <Typography variant="caption" color="text.secondary">
+                Optional image file. You can also use a thumbnail URL.
+              </Typography>
+            </Stack>
+            <TextField
+              label="Published date"
+              type="date"
+              value={form.publishedDate}
+              onChange={(event) => updateForm('publishedDate', event.target.value)}
+              fullWidth
+              InputLabelProps={{ shrink: true }}
+            />
+          </Stack>
 
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
             <TextField
@@ -169,12 +219,44 @@ export const AddVideoDialog = ({
               required
             />
             <TextField
-              label="Thumbnail URL"
-              value={form.thumbnailUrl}
-              onChange={(event) => updateForm('thumbnailUrl', event.target.value)}
+              label="Performer"
+              value={form.performer}
+              onChange={(event) => updateForm('performer', event.target.value)}
+              placeholder="Performer or creator"
               fullWidth
             />
           </Stack>
+
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+            <TextField
+              label="Playlist"
+              value={form.playlist}
+              onChange={(event) => updateForm('playlist', event.target.value)}
+              fullWidth
+              select
+            >
+              <MenuItem value="">No playlist</MenuItem>
+              {playlistOptions.map((playlist) => (
+                <MenuItem key={playlist} value={playlist}>
+                  {playlist}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              label="New playlist"
+              value={form.newPlaylist}
+              onChange={(event) => updateForm('newPlaylist', event.target.value)}
+              placeholder="Create a playlist"
+              fullWidth
+            />
+          </Stack>
+
+          <TextField
+            label="Thumbnail URL"
+            value={form.thumbnailUrl}
+            onChange={(event) => updateForm('thumbnailUrl', event.target.value)}
+            fullWidth
+          />
 
           <TextField
             label="Description"

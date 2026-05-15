@@ -35,8 +35,8 @@ export const VideoPlayerModal = ({
         sx: {
           borderRadius: 4,
           background:
-            'radial-gradient(circle at top left, rgba(207, 73, 82, 0.12), transparent 30%), radial-gradient(circle at top right, rgba(47, 121, 200, 0.16), transparent 34%), linear-gradient(180deg, rgba(18, 24, 35, 0.98), rgba(12, 18, 28, 0.98))',
-          color: 'common.white',
+            'radial-gradient(circle at top left, var(--vb-red-soft), transparent 30%), radial-gradient(circle at top right, var(--vb-blue-soft), transparent 34%), linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
+          color: 'var(--vb-text-main)',
           border: '1px solid var(--vb-border)',
         },
       }}
@@ -47,13 +47,13 @@ export const VideoPlayerModal = ({
             <Box>
               <Typography variant="h5">{video?.title}</Typography>
               {video?.channelName ? (
-                <Typography variant="body2" color="rgba(255,255,255,0.7)">
+                <Typography variant="body2" color="text.secondary">
                   {video.channelName}
                 </Typography>
               ) : null}
             </Box>
 
-            <IconButton onClick={onClose} sx={{ color: 'common.white' }}>
+            <IconButton onClick={onClose} sx={{ color: 'var(--vb-text-main)' }}>
               <CloseRoundedIcon />
             </IconButton>
           </Stack>
@@ -78,11 +78,10 @@ export const VideoPlayerModal = ({
                 minHeight: 320,
                 display: 'grid',
                 placeItems: 'center',
-                background:
-                  'linear-gradient(135deg, rgba(33, 43, 61, 0.94), rgba(18, 25, 38, 0.98))',
+                background: 'var(--vb-surface-soft)',
               }}
             >
-              <Typography color="rgba(255,255,255,0.7)">
+              <Typography color="text.secondary">
                 Video is syncing from QDN.
               </Typography>
             </Box>

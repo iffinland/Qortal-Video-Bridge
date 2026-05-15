@@ -274,7 +274,7 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
       PaperProps={{
         sx: {
           background:
-            'radial-gradient(circle at top left, rgba(207, 73, 82, 0.1), transparent 28%), radial-gradient(circle at top right, rgba(47, 121, 200, 0.12), transparent 32%), linear-gradient(180deg, rgba(20, 27, 39, 0.98), rgba(14, 20, 31, 0.98))',
+            'radial-gradient(circle at top left, var(--vb-red-soft), transparent 28%), radial-gradient(circle at top right, var(--vb-blue-soft), transparent 32%), linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           color: 'var(--vb-text-main)',
           border: '1px solid var(--vb-border)',
         },
@@ -293,7 +293,7 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
             <CardContent
               sx={{
                 p: 0,
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                borderBottom: '1px solid var(--vb-border)',
                 pb: 2,
               }}
             >
@@ -365,9 +365,8 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
                   sx={{
                     borderRadius: 3,
                     p: 2,
-                    background:
-                      'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.03))',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: 'var(--vb-surface-soft)',
+                    border: '1px solid var(--vb-border)',
                   }}
                 >
                   <Stack spacing={1}>

@@ -4,18 +4,32 @@ import type { VideoMetadata } from '../types/video';
 import { buildIdentifier } from '../types/video';
 import { parseVideoResourceLink } from '../utils/videoResourceLinks';
 
-export type ManualVideoSourceType = 'upload' | 'qdn-link';
+export type ManualVideoSourceType = 'upload' | 'qtube' | 'bridge';
 
 export interface ManualVideoForm {
   description: string;
+  newPlaylist: string;
+  performer: string;
+  playlist: string;
+  publishedDate: string;
   sourceType: ManualVideoSourceType;
   sourceUrl: string;
+  thumbnailFile: File | null;
   thumbnailUrl: string;
   title: string;
   videoFile: File | null;
 }
 
 const normalizeText = (value: string) => value.replace(/\s+/g, ' ').trim();
+
+const toPlainText = (value: string) =>
+  value
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const buildThumbnailPath = (name: string, identifier: string) =>
+  `/arbitrary/THUMBNAIL/${encodeURIComponent(name)}/${encodeURIComponent(identifier)}`;
 
 export const useManualVideoPublish = () => {
   const { address, publicKey, primaryName } = useAuth();
@@ -36,7 +50,6 @@ export const useManualVideoPublish = () => {
     }
 
     const title = normalizeText(form.title);
-    const description = form.description.trim();
 
     if (!title) {
       throw new Error('Title is required.');
@@ -54,7 +67,7 @@ export const useManualVideoPublish = () => {
       const now = new Date().toISOString();
       const sourceUrl = form.sourceType === 'upload' ? '' : form.sourceUrl.trim();
       const linkedResource =
-        form.sourceType === 'qdn-link'
+        form.sourceType !== 'upload'
           ? parseVideoResourceLink(sourceUrl)
           : null;
 
@@ -62,20 +75,43 @@ export const useManualVideoPublish = () => {
         throw new Error('Choose a video file before publishing.');
       }
 
-      if (form.sourceType === 'qdn-link' && !linkedResource) {
+      if (form.sourceType !== 'upload' && !linkedResource) {
         throw new Error(
           'Paste a valid qortal://VIDEO, /arbitrary/VIDEO, or Q-Tube video link.'
         );
       }
 
+      const descriptionHtml = form.description.trim();
+      const descriptionText = toPlainText(descriptionHtml) || descriptionHtml;
+      const thumbnailIdentifier = `${identifier}-thumbnail`;
+      const qdnThumbnail = form.thumbnailFile
+        ? {
+            service: 'THUMBNAIL' as const,
+            name: primaryName,
+            identifier: thumbnailIdentifier,
+          }
+        : undefined;
+      const thumbnailUrl =
+        form.thumbnailUrl.trim() ||
+        (qdnThumbnail
+          ? buildThumbnailPath(qdnThumbnail.name, qdnThumbnail.identifier)
+          : undefined);
+      const playlist = normalizeText(form.newPlaylist) || normalizeText(form.playlist);
+
       const videoMetadata: VideoMetadata = {
         videoId: identifier,
         sourceUrl,
         title,
-        description,
+        description: descriptionText,
+        descriptionHtml,
         duration: null,
         identifier,
-        thumbnailUrl: form.thumbnailUrl.trim() || undefined,
+        thumbnailUrl,
+        qdnThumbnail,
+        performer: normalizeText(form.performer) || undefined,
+        playlist: playlist || undefined,
+        publishedDate: form.publishedDate || undefined,
+        sourceType: form.sourceType,
         publisher: {
           name: primaryName,
           address,
@@ -95,23 +131,56 @@ export const useManualVideoPublish = () => {
       const metadataBase64 = await objectToBase64(videoMetadata);
       const metadataTitle = `${title} metadata`;
       const metadataDescription =
-        description || `Manual video entry for ${sourceUrl || title}`;
+        descriptionText || `Manual video entry for ${sourceUrl || title}`;
+      const thumbnailResource = form.thumbnailFile
+        ? {
+            service: 'THUMBNAIL' as const,
+            identifier: thumbnailIdentifier,
+            name: primaryName,
+            title: `${title} thumbnail`,
+            description: `Thumbnail for ${title}`,
+            filename: form.thumbnailFile.name,
+            file: form.thumbnailFile,
+          }
+        : null;
 
       if (form.sourceType === 'upload' && form.videoFile) {
+        const videoFile = form.videoFile;
         await qortalRequest({
           action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
           resources: [
+            ...(thumbnailResource ? [thumbnailResource] : []),
             {
-              service: 'VIDEO',
+              service: 'VIDEO' as const,
               identifier,
               name: primaryName,
               title,
-              description,
-              filename: form.videoFile.name,
-              file: form.videoFile,
+              description: descriptionText,
+              filename: videoFile.name,
+              file: videoFile,
             },
             {
-              service: 'JSON',
+              service: 'JSON' as const,
+              identifier,
+              name: primaryName,
+              title: metadataTitle,
+              description: metadataDescription,
+              filename: 'metadata.json',
+              data64: metadataBase64,
+            },
+          ],
+        });
+
+        return videoMetadata;
+      }
+
+      if (thumbnailResource) {
+        await qortalRequest({
+          action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+          resources: [
+            thumbnailResource,
+            {
+              service: 'JSON' as const,
               identifier,
               name: primaryName,
               title: metadataTitle,

@@ -30,7 +30,7 @@ export const AppFooter = () => {
           sx={{
             borderRadius: 4,
             background:
-              'radial-gradient(circle at top left, rgba(207, 73, 82, 0.12), transparent 26%), radial-gradient(circle at top right, rgba(47, 121, 200, 0.14), transparent 30%), linear-gradient(180deg, rgba(22, 29, 41, 0.98), rgba(16, 22, 31, 0.98))',
+              'radial-gradient(circle at top left, var(--vb-red-soft), transparent 26%), radial-gradient(circle at top right, var(--vb-blue-soft), transparent 30%), linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           }}
         >
           <CardContent sx={{ p: { xs: 2, md: 2.5 } }}>
@@ -65,7 +65,7 @@ export const AppFooter = () => {
                 className="vb-support-pulse"
                 sx={{
                   background:
-                    'linear-gradient(135deg, rgba(207, 73, 82, 0.92), rgba(47, 121, 200, 0.9))',
+                    'linear-gradient(135deg, var(--vb-red), var(--vb-blue))',
                 }}
               >
                 Support Project

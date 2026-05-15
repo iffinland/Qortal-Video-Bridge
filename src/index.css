@@ -21,28 +21,42 @@
 }
 
 :root {
+  color-scheme: dark;
   line-height: 1.2;
   padding: 0px;
   margin: 0px;
   box-sizing: border-box;
   font-family: 'Inter';
-  color: #f3f6fb;
+  color: #f8fafc;
   background:
-    radial-gradient(circle at top left, rgba(198, 40, 40, 0.18), transparent 30%),
-    radial-gradient(circle at top right, rgba(32, 90, 163, 0.2), transparent 34%),
+    radial-gradient(circle at top left, rgba(217, 91, 99, 0.18), transparent 30%),
+    radial-gradient(circle at top right, rgba(59, 130, 208, 0.2), transparent 34%),
     linear-gradient(180deg, #273447 0%, #202d3f 52%, #1b2635 100%);
   --vb-bg: #202d3f;
-  --vb-surface: rgba(34, 45, 61, 0.84);
-  --vb-surface-strong: rgba(26, 36, 50, 0.94);
-  --vb-border: rgba(255, 255, 255, 0.08);
-  --vb-text-main: #f3f6fb;
-  --vb-text-soft: rgba(235, 240, 247, 0.74);
-  --vb-blue: #2f79c8;
-  --vb-blue-soft: rgba(47, 121, 200, 0.18);
-  --vb-red: #cf4952;
-  --vb-red-soft: rgba(207, 73, 82, 0.18);
-  --vb-gold: #dca85a;
-  --vb-card-glow: 0 24px 50px rgba(4, 10, 22, 0.26);
+  --vb-bg-start: #273447;
+  --vb-bg-mid: #202d3f;
+  --vb-bg-end: #1b2635;
+  --vb-surface: #26364a;
+  --vb-surface-strong: #1f2d3f;
+  --vb-surface-soft: #2d4056;
+  --vb-border: rgba(255, 255, 255, 0.14);
+  --vb-border-strong: rgba(255, 255, 255, 0.2);
+  --vb-text-main: #f8fafc;
+  --vb-text-soft: #cbd5e1;
+  --vb-text-muted: #aebdd0;
+  --vb-blue: #3b82d0;
+  --vb-blue-dark: #2565a8;
+  --vb-blue-light: #7db8f1;
+  --vb-blue-soft: rgba(59, 130, 208, 0.2);
+  --vb-red: #d95b63;
+  --vb-red-dark: #b73d48;
+  --vb-red-light: #ff9ca4;
+  --vb-red-soft: rgba(217, 91, 99, 0.18);
+  --vb-gold: #e3b56f;
+  --vb-success: #56c28b;
+  --vb-warning: #e3b56f;
+  --vb-error: #ff7b84;
+  --vb-card-glow: 0 24px 50px rgba(4, 10, 22, 0.24);
 }
 
 *,
@@ -69,7 +83,7 @@ a {
 
 .MuiPaper-root,
 .MuiCard-root {
-  backdrop-filter: blur(12px);
+  backdrop-filter: none;
 }
 
 .MuiCard-root {
@@ -84,7 +98,7 @@ a {
 
 .MuiCard-root:hover {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--vb-border-strong);
   box-shadow: 0 28px 56px rgba(6, 12, 24, 0.3);
 }
 
@@ -119,20 +133,20 @@ a {
 
 .MuiButton-text,
 .MuiButton-outlined {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.03));
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: var(--vb-surface-soft);
+  border-color: var(--vb-border) !important;
   box-shadow: 0 10px 22px rgba(8, 14, 28, 0.18);
 }
 
 .MuiButton-text:hover,
 .MuiButton-outlined:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.05));
+  background: var(--vb-surface);
 }
 
 .MuiChip-root {
   border-radius: 999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--vb-border);
+  background: var(--vb-surface-soft);
   box-shadow: 0 10px 20px rgba(8, 14, 28, 0.14);
   transition:
     transform 150ms ease,
@@ -144,7 +158,7 @@ a {
 .MuiChip-clickable:hover,
 .MuiChip-root:hover {
   transform: translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--vb-border-strong);
   box-shadow: 0 14px 24px rgba(8, 14, 28, 0.18);
 }
 
@@ -170,7 +184,7 @@ a {
 
 .MuiFilledInput-root,
 .MuiOutlinedInput-root {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--vb-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 22px rgba(7, 13, 26, 0.16);
   transition:
     border-color 180ms ease,
@@ -180,30 +194,30 @@ a {
 
 .MuiFilledInput-root:hover,
 .MuiOutlinedInput-root:hover {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--vb-border-strong);
 }
 
 .MuiFilledInput-root.Mui-focused,
 .MuiOutlinedInput-root.Mui-focused {
-  border-color: rgba(47, 121, 200, 0.44);
+  border-color: var(--vb-blue-light);
   box-shadow:
-    0 0 0 3px rgba(47, 121, 200, 0.14),
+    0 0 0 3px var(--vb-blue-soft),
     0 16px 30px rgba(7, 13, 26, 0.22);
 }
 
 @keyframes vbPulseFlow {
   0% {
-    box-shadow: 0 0 0 rgba(207, 73, 82, 0.18);
+    box-shadow: 0 0 0 var(--vb-red-soft);
     transform: translateY(0);
     filter: saturate(1);
   }
   50% {
-    box-shadow: 0 0 24px rgba(207, 73, 82, 0.22), 0 0 34px rgba(47, 121, 200, 0.16);
+    box-shadow: 0 0 24px var(--vb-red-soft), 0 0 34px var(--vb-blue-soft);
     transform: translateY(-1px);
     filter: saturate(1.08);
   }
   100% {
-    box-shadow: 0 0 0 rgba(207, 73, 82, 0.18);
+    box-shadow: 0 0 0 var(--vb-red-soft);
     transform: translateY(0);
     filter: saturate(1);
   }

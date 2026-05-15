@@ -27,7 +27,7 @@ const uploaderHeroCardSx = {
   borderRadius: 5,
   color: 'var(--vb-text-main)',
   background:
-    'radial-gradient(circle at top left, rgba(207, 73, 82, 0.2), transparent 34%), radial-gradient(circle at top right, rgba(47, 121, 200, 0.22), transparent 36%), linear-gradient(135deg, rgba(31, 38, 52, 0.96), rgba(18, 25, 38, 0.94))',
+    'radial-gradient(circle at top left, var(--vb-red-soft), transparent 34%), radial-gradient(circle at top right, var(--vb-blue-soft), transparent 36%), linear-gradient(135deg, var(--vb-surface), var(--vb-surface-strong))',
   boxShadow: 'var(--vb-card-glow)',
   position: 'relative',
   overflow: 'hidden',
@@ -37,7 +37,7 @@ const uploaderHeroCardSx = {
     inset: 0,
     pointerEvents: 'none',
     background:
-      'linear-gradient(180deg, rgba(255,255,255,0.05), transparent 28%, transparent 70%, rgba(255,255,255,0.03))',
+      'linear-gradient(180deg, rgba(255,255,255,0.04), transparent 28%, transparent 70%, rgba(255,255,255,0.03))',
   },
 } as const;
 
@@ -103,7 +103,7 @@ export const UploaderHero = ({
             sx={{
               '& .MuiFilledInput-root': {
                 borderRadius: 3,
-                backgroundColor: 'rgba(255,255,255,0.08)',
+                backgroundColor: 'var(--vb-surface-soft)',
               },
             }}
           />
@@ -123,7 +123,7 @@ export const UploaderHero = ({
               color: 'white',
               '&:hover': {
                 background:
-                  'linear-gradient(135deg, rgba(207, 73, 82, 0.92), rgba(47, 121, 200, 0.92))',
+                  'linear-gradient(135deg, var(--vb-red-dark), var(--vb-blue-dark))',
               },
             }}
           >
@@ -193,13 +193,13 @@ export const UploaderHero = ({
               px: 2,
               py: 1.5,
               borderRadius: 3,
-              backgroundColor: 'rgba(255,255,255,0.08)',
+              backgroundColor: 'var(--vb-surface-soft)',
             }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {sourceQualitySummary.label}
             </Typography>
-            <Typography variant="body2" color="rgba(255,255,255,0.72)">
+            <Typography variant="body2" color="text.secondary">
               {sourceQualitySummary.description}
             </Typography>
           </Stack>
@@ -211,13 +211,13 @@ export const UploaderHero = ({
               px: 2,
               py: 1.5,
               borderRadius: 3,
-              backgroundColor: 'rgba(255,255,255,0.08)',
+              backgroundColor: 'var(--vb-surface-soft)',
             }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {presetSummary.label}
             </Typography>
-            <Typography variant="body2" color="rgba(255,255,255,0.72)">
+            <Typography variant="body2" color="text.secondary">
               {presetSummary.description}
             </Typography>
           </Stack>

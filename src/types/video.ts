@@ -3,11 +3,21 @@ export interface VideoMetadata {
   sourceUrl: string;
   title: string;
   description: string;
+  descriptionHtml?: string;
   duration: number | null;
   identifier: string;
   thumbnailUrl?: string;
+  qdnThumbnail?: {
+    service: 'THUMBNAIL';
+    name: string;
+    identifier: string;
+  };
   channelName?: string;
   originalPublishDate?: string;
+  performer?: string;
+  playlist?: string;
+  publishedDate?: string;
+  sourceType?: 'youtube' | 'upload' | 'qtube' | 'bridge';
   stats?: {
     likes: number;
     shares: number;
