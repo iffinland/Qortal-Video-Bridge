@@ -36,7 +36,6 @@ const initialForm: ManualVideoForm = {
   sourceType: 'upload',
   sourceUrl: '',
   thumbnailFile: null,
-  thumbnailUrl: '',
   title: '',
   videoFile: null,
 };
@@ -197,7 +196,7 @@ export const AddVideoDialog = ({
                 />
               </Button>
               <Typography variant="caption" color="text.secondary">
-                Optional image file. You can also use a thumbnail URL.
+                Optional image file published to QDN as the video thumbnail.
               </Typography>
             </Stack>
             <TextField
@@ -250,13 +249,6 @@ export const AddVideoDialog = ({
               fullWidth
             />
           </Stack>
-
-          <TextField
-            label="Thumbnail URL"
-            value={form.thumbnailUrl}
-            onChange={(event) => updateForm('thumbnailUrl', event.target.value)}
-            fullWidth
-          />
 
           <TextField
             label="Description"

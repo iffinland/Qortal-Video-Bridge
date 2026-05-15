@@ -9,6 +9,9 @@ const DOCUMENT_SERVICE = 'DOCUMENT';
 const THUMBNAIL_SERVICE = 'THUMBNAIL';
 const VIDEO_SERVICE = 'VIDEO';
 const PAGE_SIZE = 5;
+const MAX_QDN_IDENTIFIER_LENGTH = 64;
+const MAX_QDN_TITLE_LENGTH = 80;
+const MAX_QDN_DESCRIPTION_LENGTH = 240;
 
 const state = {
   blogOffset: 0,
@@ -27,6 +30,7 @@ const state = {
 
 const query = (selector) => document.querySelector(selector);
 const queryAll = (selector) => Array.from(document.querySelectorAll(selector));
+let feedbackTimer = null;
 
 const escapeHtml = (value = '') =>
   String(value)
@@ -46,6 +50,14 @@ const toSummary = (value = '', maxLength = 150) => {
   const normalized = toPlainText(value).trim();
   if (normalized.length <= maxLength) return normalized;
   return `${normalized.slice(0, maxLength - 3).trim()}...`;
+};
+
+const toQdnText = (value = '', maxLength = MAX_QDN_DESCRIPTION_LENGTH) => {
+  const normalized = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, Math.max(0, maxLength - 3)).trim()}...`;
 };
 
 const sanitizeIdentifierSegment = (value = '') =>
@@ -92,6 +104,52 @@ const requestQortal = async (payload) => {
   }
 
   throw new Error('Qortal request API is not available.');
+};
+
+const showFeedback = (message, status = 'success') => {
+  const safeStatus = status === 'error' ? 'error' : 'success';
+  let badge = query('[data-feedback-badge]');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.dataset.feedbackBadge = '';
+    badge.setAttribute('role', 'status');
+    badge.setAttribute('aria-live', 'polite');
+    document.body.appendChild(badge);
+  }
+
+  badge.className = `feedback-badge ${safeStatus}`;
+  badge.textContent = message;
+  badge.hidden = false;
+
+  clearTimeout(feedbackTimer);
+  feedbackTimer = window.setTimeout(() => {
+    badge.hidden = true;
+  }, 2800);
+};
+
+const copyToClipboard = async (value) => {
+  if (!value) {
+    throw new Error('Nothing to copy.');
+  }
+
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand('copy');
+  textarea.remove();
+
+  if (!copied) {
+    throw new Error('Clipboard copy failed.');
+  }
 };
 
 const tryRequestQortal = async (payload, fallback = null) => {
@@ -142,7 +200,13 @@ const getCurrentUserProfile = async () => {
 };
 
 const buildIdentifier = (prefix, title) =>
-  `${prefix}${sanitizeIdentifierSegment(title) || 'entry'}_${Date.now().toString(36)}_${createShortId()}`;
+  `${prefix}${sanitizeIdentifierSegment(title) || 'entry'}_${Date.now().toString(36)}_${createShortId()}`.slice(
+    0,
+    MAX_QDN_IDENTIFIER_LENGTH
+  );
+
+const withIdentifierSuffix = (identifier, suffix) =>
+  `${String(identifier).slice(0, MAX_QDN_IDENTIFIER_LENGTH - suffix.length)}${suffix}`;
 
 const normalizeBlogPost = (payload = {}, summary = {}) => {
   const identifier = payload.identifier || summary.identifier || payload.id;
@@ -651,8 +715,9 @@ const publishDocument = async ({ identifier, payload, title, description }) => {
     service: DOCUMENT_SERVICE,
     identifier,
     data64: encodeObjectToBase64(payload),
-    title: String(title || 'VideoBox Bridge entry').slice(0, 80),
-    description: String(description || '').slice(0, 240),
+    encoding: 'base64',
+    title: toQdnText(title || 'VideoBox Bridge entry', MAX_QDN_TITLE_LENGTH),
+    description: toQdnText(description || '', MAX_QDN_DESCRIPTION_LENGTH),
   });
 };
 
@@ -660,6 +725,23 @@ const publishBlogPost = async (form, existing = null) => {
   const timestamp = Date.now();
   const identifier =
     existing?.identifier || buildIdentifier(BLOG_PREFIX, form.title);
+  let thumbnailUrl = existing?.thumbnailUrl || '';
+
+  if (form.thumbnailFile) {
+    const thumbnailIdentifier = withIdentifierSuffix(identifier, '_tn');
+    await requestQortal({
+      action: 'PUBLISH_QDN_RESOURCE',
+      name: state.currentUser.name,
+      service: THUMBNAIL_SERVICE,
+      identifier: thumbnailIdentifier,
+      title: toQdnText(`${form.title} thumbnail`, MAX_QDN_TITLE_LENGTH),
+      description: toQdnText(`Thumbnail for ${form.title}`, MAX_QDN_DESCRIPTION_LENGTH),
+      filename: form.thumbnailFile.name,
+      file: form.thumbnailFile,
+    });
+    thumbnailUrl = `/arbitrary/${THUMBNAIL_SERVICE}/${encodeURIComponent(state.currentUser.name)}/${encodeURIComponent(thumbnailIdentifier)}`;
+  }
+
   const payload = {
     id: identifier,
     identifier,
@@ -667,7 +749,7 @@ const publishBlogPost = async (form, existing = null) => {
     tagline: form.tagline,
     summary: form.summary || toSummary(form.contentHtml),
     contentHtml: form.contentHtml,
-    thumbnailUrl: form.thumbnailUrl,
+    thumbnailUrl,
     attachments: JSON.parse(form.attachmentsJson || '[]'),
     authorName: state.currentUser.name,
     authorAddress: state.currentUser.address,
@@ -689,17 +771,17 @@ const publishVideoPost = async (form, existing = null) => {
     existing?.identifier || buildIdentifier(VIDEO_POST_PREFIX, form.title);
   let qdnVideo = parseVideoResource(form.videoLink);
   let qdnPath = qdnVideo ? buildQdnPath(qdnVideo) : form.videoLink;
-  let thumbnailUrl = form.thumbnailUrl || existing?.thumbnailUrl || '';
+  let thumbnailUrl = existing?.thumbnailUrl || '';
 
   if (form.thumbnailFile) {
-    const thumbnailIdentifier = `${identifier}_thumbnail`;
+    const thumbnailIdentifier = withIdentifierSuffix(identifier, '_tn');
     await requestQortal({
       action: 'PUBLISH_QDN_RESOURCE',
       name: state.currentUser.name,
       service: THUMBNAIL_SERVICE,
       identifier: thumbnailIdentifier,
-      title: `${form.title} thumbnail`,
-      description: `Thumbnail for ${form.title}`,
+      title: toQdnText(`${form.title} thumbnail`, MAX_QDN_TITLE_LENGTH),
+      description: toQdnText(`Thumbnail for ${form.title}`, MAX_QDN_DESCRIPTION_LENGTH),
       filename: form.thumbnailFile.name,
       file: form.thumbnailFile,
     });
@@ -707,14 +789,14 @@ const publishVideoPost = async (form, existing = null) => {
   }
 
   if (form.videoFile) {
-    const videoIdentifier = `${identifier}_asset`;
+    const videoIdentifier = identifier;
     await requestQortal({
       action: 'PUBLISH_QDN_RESOURCE',
       name: state.currentUser.name,
       service: VIDEO_SERVICE,
       identifier: videoIdentifier,
-      title: form.title,
-      description: form.description,
+      title: toQdnText(form.title, MAX_QDN_TITLE_LENGTH),
+      description: toQdnText(toPlainText(form.description) || 'Uploaded video', MAX_QDN_DESCRIPTION_LENGTH),
       filename: form.videoFile.name,
       file: form.videoFile,
     });
@@ -1036,7 +1118,7 @@ const openBlogForm = (existing = null) => {
         <label>Title<input name="title" required value="${escapeHtml(existing?.title || '')}" /></label>
         <label>Tagline<input name="tagline" value="${escapeHtml(existing?.tagline || 'Blog')}" /></label>
       </div>
-      <label>Thumbnail URL<input name="thumbnailUrl" value="${escapeHtml(existing?.thumbnailUrl || '')}" /></label>
+      <label>Thumbnail image<input name="thumbnailFile" type="file" accept="image/*" /></label>
       <label>Summary<textarea name="summary" rows="3">${escapeHtml(existing?.summary || '')}</textarea></label>
       ${discussionComposerField({
         name: 'contentHtml',
@@ -1055,7 +1137,14 @@ const openBlogForm = (existing = null) => {
     event.preventDefault();
     syncDiscussionComposer(event.currentTarget);
     const formData = new FormData(event.currentTarget);
-    await publishBlogPost(Object.fromEntries(formData.entries()), existing);
+    await publishBlogPost(
+      {
+        ...Object.fromEntries(formData.entries()),
+        thumbnailFile:
+          event.currentTarget.elements.thumbnailFile.files[0] || null,
+      },
+      existing
+    );
     closeModal();
     await refreshContent();
   };
@@ -1095,7 +1184,6 @@ const openVideoForm = (existing = null) => {
         <label>New playlist<input name="newPlaylist" placeholder="Create a playlist" /></label>
       </div>
       <label>Category<input name="category" value="${escapeHtml(existing?.category || 'Video')}" /></label>
-      <label>Thumbnail URL<input name="thumbnailUrl" value="${escapeHtml(existing?.thumbnailUrl || '')}" /></label>
       <label>Summary<textarea name="excerpt" rows="3">${escapeHtml(existing?.excerpt || '')}</textarea></label>
       ${richTextField({
         name: 'description',
@@ -1250,13 +1338,14 @@ const openEditCommentModal = async (type, id, commentIdentifier) => {
 
 const sendOwnerTip = async () => {
   const amount = prompt('QORT amount to tip');
-  if (!amount) return;
+  if (!amount) return false;
   await requestQortal({
     action: 'SEND_COIN',
     coin: 'QORT',
     recipient: SITE_OWNER_ADDRESS,
     amount,
   });
+  return true;
 };
 
 const bindGlobalActions = () => {
@@ -1370,9 +1459,34 @@ const bindGlobalActions = () => {
       await publishLike(target.dataset.like, target.dataset.id);
       await openActionModal(target.dataset.like, target.dataset.id);
     }
-    if (target.dataset.copy)
-      await navigator.clipboard.writeText(target.dataset.copy);
-    if (target.matches('[data-tip-owner]')) await sendOwnerTip();
+    if (target.dataset.copy) {
+      event.preventDefault();
+      try {
+        await copyToClipboard(target.dataset.copy);
+        showFeedback('Link copied.', 'success');
+      } catch (error) {
+        showFeedback(
+          error instanceof Error ? error.message : 'Could not copy link.',
+          'error'
+        );
+      }
+      return;
+    }
+    if (target.matches('[data-tip-owner]')) {
+      event.preventDefault();
+      try {
+        const sent = await sendOwnerTip();
+        if (sent) {
+          showFeedback('Tip request sent. Confirm it in Qortal.', 'success');
+        }
+      } catch (error) {
+        showFeedback(
+          error instanceof Error ? error.message : 'Tip request failed.',
+          'error'
+        );
+      }
+      return;
+    }
   });
 
   query('#video-search')?.addEventListener('input', (event) => {

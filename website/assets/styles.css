@@ -221,17 +221,48 @@ h2 {
   padding: 0 1.15rem;
   border-radius: 999px;
   font-weight: 700;
+  border: 0;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    filter 180ms ease;
 }
 
 .button-primary {
   background: linear-gradient(135deg, var(--red), var(--blue));
   color: white;
+  box-shadow: 0 14px 26px rgba(7, 13, 26, 0.22);
 }
 
 .button-secondary {
   border: 1px solid var(--border);
   color: var(--text);
   background: var(--panel-soft);
+}
+
+.button:hover,
+.icon-text-button:hover,
+.source-tabs button:hover,
+.composer-toolbar button:hover,
+.rich-toolbar button:hover,
+.modal-close:hover,
+.video-card-actions button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.button:active,
+.icon-text-button:active,
+.source-tabs button:active,
+.composer-toolbar button:active,
+.rich-toolbar button:active,
+.modal-close:active,
+.video-card-actions button:active {
+  transform: translateY(1px) scale(0.985);
+  filter: brightness(0.96);
 }
 
 .hero-actions,
@@ -567,6 +598,10 @@ h2 {
   font: inherit;
   font-size: 0.82rem;
   font-weight: 800;
+  transition:
+    transform 140ms ease,
+    background-color 180ms ease,
+    filter 180ms ease;
 }
 
 .video-card-actions button:last-child {
@@ -836,6 +871,36 @@ h2 {
   cursor: pointer;
   font: inherit;
   font-weight: 800;
+}
+
+.feedback-badge {
+  position: fixed;
+  top: 1.25rem;
+  left: 50%;
+  z-index: 200;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 2rem), 480px);
+  padding: 0.95rem 1.15rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 48px rgba(4, 10, 22, 0.34);
+  color: #ffffff;
+  font-weight: 900;
+  text-align: center;
+}
+
+.feedback-badge.success {
+  background: #15803d;
+  border-color: rgba(187, 247, 208, 0.42);
+}
+
+.feedback-badge.error {
+  background: #b91c1c;
+  border-color: rgba(254, 202, 202, 0.42);
+}
+
+.feedback-badge[hidden] {
+  display: none;
 }
 
 .rich-editor {
