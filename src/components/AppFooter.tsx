@@ -49,7 +49,7 @@ export const AppFooter = () => {
                   Project Website
                 </Button>
                 <Typography variant="body2" color="text.secondary">
-                  App v. 1.0
+                  App v. 1.1
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ opacity: 0.5 }}>
                   |
