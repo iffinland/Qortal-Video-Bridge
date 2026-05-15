@@ -73,21 +73,22 @@ const buildUseEmbedLink = (
   video: Pick<VideoMetadata, 'qdn' | 'publisher' | 'localFilename'>,
   includeFilename: boolean
 ) => {
-  const searchParams = new URLSearchParams({
+  const params: Record<string, string> = {
     name: video.qdn.name || video.publisher.name,
     identifier: video.qdn.identifier,
     service: video.qdn.service,
-  });
+  };
 
   if (includeFilename) {
-    searchParams.set('mimeType', 'video/mp4');
-    searchParams.set(
-      'fileName',
-      video.localFilename || `${video.qdn.identifier}.mp4`
-    );
+    params.mimeType = 'video/mp4';
+    params.fileName = video.localFilename || `${video.qdn.identifier}.mp4`;
   }
 
-  return `qortal://use-embed/VIDEO?${searchParams.toString()}`;
+  const query = Object.entries(params)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&');
+
+  return `qortal://use-embed/VIDEO?${query}`;
 };
 
 export const buildShareUrl = (

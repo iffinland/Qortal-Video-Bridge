@@ -1,5 +1,6 @@
 const DATA_ROOT = './data';
 const SITE_OWNER_ADDRESS = 'QRQcRdEGMhWkTemAfz5MM9DkxWAiDt8qUa';
+const WEBSITE_QORTAL_NAME = 'Qortal-Video-Bridge';
 const CREATOR_APP_LINK = 'qortal://APP/Qortal-Video-Bridge';
 const BLOG_PREFIX = 'qvb_blog_';
 const VIDEO_POST_PREFIX = 'qvb_video_';
@@ -365,6 +366,17 @@ const getVideoDetailPath = (videoId) =>
 const getBlogDetailPath = (postId) =>
   `./blog.html?id=${encodeURIComponent(postId)}`;
 
+const encodeQortalComponent = (value = '') =>
+  encodeURIComponent(String(value)).replace(/\+/g, '%20');
+
+const getQortalWebsitePageLink = (page, id) =>
+  `qortal://WEBSITE/${encodeQortalComponent(WEBSITE_QORTAL_NAME)}/${page}?id=${encodeURIComponent(id)}`;
+
+const getShareLink = (type, id) =>
+  type === 'video'
+    ? getQortalWebsitePageLink('video.html', id)
+    : getQortalWebsitePageLink('blog.html', id);
+
 const createVideoMarkup = (
   video,
   { controls = true, autoplay = false } = {}
@@ -493,7 +505,7 @@ const renderVideoGalleryCard = (video) => {
       </div>
       <div class="video-card-actions">
         <button type="button" data-like="video" data-id="${escapeHtml(video.id)}" title="Like">Like <span data-like-count="${escapeHtml(video.id)}">0</span></button>
-        <button type="button" data-copy="${escapeHtml(detailPath)}" title="Share">Share</button>
+        <button type="button" data-copy="${escapeHtml(getShareLink('video', video.id))}" title="Share">Share</button>
         ${chatLink ? `<button type="button" data-copy="${escapeHtml(chatLink)}" title="Copy chat embed link">CHAT</button>` : ''}
         <button type="button" data-tip-owner title="Send tip">Tip</button>
         <button type="button" data-comments="video" data-id="${escapeHtml(video.id)}" title="Comments">Comments</button>
@@ -694,14 +706,17 @@ const buildChatLink = (video) => {
   const resource = video.qdnVideo || parseVideoResource(video.sourceUrl);
   if (!resource) return '';
   const fileName = `${resource.identifier}.mp4`;
-  const params = new URLSearchParams({
+  const params = {
     name: resource.name,
     identifier: resource.identifier,
     service: resource.service || VIDEO_SERVICE,
     mimeType: 'video/mp4',
     fileName,
-  });
-  return `qortal://use-embed/VIDEO?${params.toString()}`;
+  };
+  const query = Object.entries(params)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&');
+  return `qortal://use-embed/VIDEO?${query}`;
 };
 
 const publishDocument = async ({ identifier, payload, title, description }) => {
@@ -1222,8 +1237,7 @@ const openActionModal = async (type, id) => {
   const entity = getEntityById(type, id);
   if (!entity) return;
   const likeCount = await fetchLikeCount(type, id);
-  const shareLink =
-    type === 'video' ? getVideoDetailPath(id) : getBlogDetailPath(id);
+  const shareLink = getShareLink(type, id);
   const chatLink = type === 'video' ? buildChatLink(entity) : '';
 
   openModal(`
@@ -1336,16 +1350,60 @@ const openEditCommentModal = async (type, id, commentIdentifier) => {
   };
 };
 
-const sendOwnerTip = async () => {
-  const amount = prompt('QORT amount to tip');
-  if (!amount) return false;
+const sendOwnerTip = async (amount) => {
+  const parsedAmount = Number(amount);
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    throw new Error('Enter a QORT amount greater than 0.');
+  }
+
   await requestQortal({
     action: 'SEND_COIN',
     coin: 'QORT',
     recipient: SITE_OWNER_ADDRESS,
-    amount,
+    amount: parsedAmount,
   });
   return true;
+};
+
+const openTipModal = () => {
+  openModal(`
+    <h2>Send Tips</h2>
+    <p class="meta-muted">Send QORT support directly to the project owner wallet.</p>
+    <form class="modal-form" id="tip-form">
+      <label>QORT amount<input name="amount" type="number" min="0.00000001" step="0.00000001" required placeholder="1.00000000" /></label>
+      <div class="modal-actions">
+        <button class="button button-primary" type="submit">Send Tip</button>
+        <button class="button button-secondary" type="button" data-close-modal>Cancel</button>
+      </div>
+    </form>
+  `);
+
+  const form = query('#tip-form');
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+    const formData = new FormData(event.currentTarget);
+
+    try {
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Waiting for Qortal...';
+      }
+      await sendOwnerTip(formData.get('amount'));
+      closeModal();
+      showFeedback('Tip request sent. Confirm it in Qortal.', 'success');
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : 'Tip request failed.',
+        'error'
+      );
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Send Tip';
+      }
+    }
+  };
 };
 
 const bindGlobalActions = () => {
@@ -1474,17 +1532,7 @@ const bindGlobalActions = () => {
     }
     if (target.matches('[data-tip-owner]')) {
       event.preventDefault();
-      try {
-        const sent = await sendOwnerTip();
-        if (sent) {
-          showFeedback('Tip request sent. Confirm it in Qortal.', 'success');
-        }
-      } catch (error) {
-        showFeedback(
-          error instanceof Error ? error.message : 'Tip request failed.',
-          'error'
-        );
-      }
+      openTipModal();
       return;
     }
   });
