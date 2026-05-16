@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { lazy, Suspense, useState } from 'react';
-import { PROJECT_WEBSITE_PATH } from '../config/project';
+import { PROJECT_DISCUSSIONS_PATH } from '../config/project';
 
 const ChangelogDialog = lazy(async () => ({
   default: (await import('./ChangelogDialog')).ChangelogDialog,
@@ -45,8 +45,8 @@ export const AppFooter = () => {
               </Typography>
 
               <Stack direction="row" spacing={1} alignItems="center">
-                <Button component="a" href={PROJECT_WEBSITE_PATH} variant="text">
-                  Project Website
+                <Button component="a" href={PROJECT_DISCUSSIONS_PATH} variant="text">
+                  Project Discussions
                 </Button>
                 <Typography variant="body2" color="text.secondary">
                   App v. 1.1
