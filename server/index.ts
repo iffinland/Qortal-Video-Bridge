@@ -1,8 +1,9 @@
 import cors from 'cors';
 import express from 'express';
-import { accessSync, constants, promises as fs } from 'node:fs';
+import { accessSync, constants, existsSync, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { loadEnvFile } from 'node:process';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import type {
@@ -17,6 +18,12 @@ import type {
   HelperDependencyStatus,
   HelperHealthResponse,
 } from '../src/types/helper.js';
+
+const helperEnvPath = new URL('./.env', import.meta.url);
+
+if (existsSync(helperEnvPath)) {
+  loadEnvFile(helperEnvPath);
+}
 
 const app = express();
 app.set('trust proxy', true);
