@@ -38,6 +38,7 @@ const Uploader = () => {
   >(null);
   const {
     cancelHelperJob,
+    getLatestJob,
     canPublish,
     job,
     lastPublishedVideo,
@@ -90,6 +91,7 @@ const Uploader = () => {
     setIsPaused,
   } = useImportQueue({
     job,
+    getLatestJob,
     onVideoPublished: addVideo,
     publishVideo,
     prepareInBackground,

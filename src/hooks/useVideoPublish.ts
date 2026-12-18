@@ -21,6 +21,7 @@ import type {
 } from '../types/video';
 import { buildIdentifier, DEFAULT_IMPORT_OPTIONS } from '../types/video';
 import type { QtubePublishPlan } from '../utils/qtube';
+import { fitQvbMetadata, shrinkImageInBrowser } from '../utils/qvbMetadataSize';
 
 const HELPER_URL = getHelperUrl();
 
@@ -119,9 +120,18 @@ const normalizePublishError = (caughtError: unknown) => {
       typeof record.error === 'object' && record.error !== null
         ? (record.error as Record<string, unknown>)
         : null;
+    const failed = nestedError?.unsuccessfulPublishes;
+    if (Array.isArray(failed) && failed.length > 0) {
+      const parts = failed.map((item: Record<string, unknown>) => {
+        const what = [item.service, item.identifier].filter(Boolean).join(' ');
+        return item.reason ? `${what}: ${String(item.reason)}` : what;
+      });
+      return `Qortal did not publish everything. ${parts.join('; ')}`;
+    }
     const message =
       (typeof record.message === 'string' && record.message) ||
       (typeof nestedError?.message === 'string' && nestedError.message) ||
+      (typeof record.error === 'string' && record.error) ||
       (typeof nestedError?.reason === 'string' && nestedError.reason);
 
     if (message) {
@@ -182,7 +192,15 @@ const waitForHelperJob = async (
 
 export const useVideoPublish = () => {
   const { address, publicKey, primaryName } = useAuth();
-  const [job, setJob] = useState<PublishJobState>(defaultJobState);
+  const [job, setJobState] = useState<PublishJobState>(defaultJobState);
+  // The queue reads the result right after publishVideo resolves, before React
+  // re-renders, so keep the newest state in a ref as well.
+  const latestJobRef = useRef<PublishJobState>(defaultJobState);
+  const setJob = useCallback((next: PublishJobState) => {
+    latestJobRef.current = next;
+    setJobState(next);
+  }, []);
+  const getLatestJob = useCallback(() => latestJobRef.current, []);
   const [lastPublishedVideo, setLastPublishedVideo] =
     useState<VideoMetadata | null>(null);
   const apiVersionRef = useRef<number | null>(null);
@@ -324,7 +342,11 @@ export const useVideoPublish = () => {
     qtube?: { plan: QtubePublishPlan }
   ) => {
     const { title, description } = toVideoPublishPayload(videoMetadata);
-    const metadataBase64 = await objectToBase64(videoMetadata);
+    // Qortal's JSON resources hold at most 25 KiB, so QVB's own copy may get a
+    // smaller cover; the video and the Q-Tube page keep the full one.
+    const metadataBase64 = await objectToBase64(
+      await fitQvbMetadata(videoMetadata, shrinkImageInBrowser)
+    );
     const name = videoMetadata.publisher.name;
 
     try {
@@ -542,6 +564,7 @@ export const useVideoPublish = () => {
     address,
     cancelHelperJob,
     canPublish,
+    getLatestJob,
     job,
     lastPublishedVideo,
     prepareInBackground,

@@ -41,6 +41,8 @@ const optionsOf = (item: ImportOptions): ImportOptions => ({
 
 interface UseImportQueueParams {
   job: PublishJobState;
+  /** The newest publish state, also before React re-renders. */
+  getLatestJob?: () => PublishJobState;
   onVideoPublished: (video: VideoMetadata) => void;
   publishVideo: (
     url: string,
@@ -92,6 +94,7 @@ const mapJobPhaseToQueueStatus = (
 
 export const useImportQueue = ({
   job,
+  getLatestJob,
   onVideoPublished,
   publishVideo,
   prepareInBackground,
@@ -240,7 +243,7 @@ export const useImportQueue = ({
       optionsOf(nextItem),
       nextItem.helperJobId
     );
-    const latestJob = jobRef.current;
+    const latestJob = getLatestJob?.() ?? jobRef.current;
 
     if (result?.success) {
       onVideoPublished(result.videoMetadata);
@@ -274,7 +277,13 @@ export const useImportQueue = ({
 
     activeItemIdRef.current = null;
     isProcessingRef.current = false;
-  }, [isPaused, onVideoPublished, prepareInBackground, publishVideo]);
+  }, [
+    getLatestJob,
+    isPaused,
+    onVideoPublished,
+    prepareInBackground,
+    publishVideo,
+  ]);
 
   useEffect(() => {
     void processNext();
