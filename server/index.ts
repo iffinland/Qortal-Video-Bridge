@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { accessSync, constants, existsSync, promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { loadEnvFile } from 'node:process';
 import crypto from 'node:crypto';
@@ -19,7 +20,7 @@ import type {
 } from '../src/types/helper.js';
 import { HELPER_API_VERSION } from '../src/types/helper.js';
 import { PRESET_TARGET_HEIGHT } from './pipeline/formats.js';
-import { JobManager } from './jobs.js';
+import { JOB_FOLDER_PREFIX, JobManager } from './jobs.js';
 import { runProcess } from './process.js';
 
 const helperEnvPath = new URL('./.env', import.meta.url);
@@ -440,7 +441,37 @@ void getDependencyStatus(true).then((dependencies) => {
   }
 });
 
-app.listen(PORT, HOST, () => {
+/** Remove files a previous helper run left behind after it was stopped. */
+const removeStaleWorkFolders = async () => {
+  const tmp = os.tmpdir();
+  const entries = await fs.readdir(tmp).catch(() => [] as string[]);
+  await Promise.all(
+    entries
+      .filter((entry) => entry.startsWith(JOB_FOLDER_PREFIX))
+      .map(async (entry) => {
+        const folder = path.join(tmp, entry);
+        const stat = await fs.stat(folder).catch(() => null);
+        if (stat && Date.now() - stat.mtimeMs > DOWNLOAD_TTL_MS) {
+          await fs
+            .rm(folder, { recursive: true, force: true })
+            .catch(() => undefined);
+        }
+      })
+  );
+};
+void removeStaleWorkFolders();
+
+// Express 5 calls this on errors too, such as a port that is already taken.
+app.listen(PORT, HOST, (error?: Error) => {
+  if (error) {
+    const inUse = (error as NodeJS.ErrnoException).code === 'EADDRINUSE';
+    console.error(
+      inUse
+        ? `Port ${PORT} is already in use. Another helper may already be running: open ${helperBaseUrl}/health to check.`
+        : `The helper could not start: ${error.message}`
+    );
+    process.exit(1);
+  }
   console.log(
     `Video helper listening on ${helperBaseUrl} (local creator mode)`
   );

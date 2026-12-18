@@ -62,6 +62,9 @@ interface JobRecord {
   done: Promise<HelperJobStatus>;
 }
 
+/** Work folders in the temp directory start with this. */
+export const JOB_FOLDER_PREFIX = 'qvb-';
+
 const FINISHED: HelperJobPhase[] = ['ready', 'error', 'cancelled'];
 
 export const isFinishedPhase = (phase: HelperJobPhase) =>
@@ -149,7 +152,10 @@ export class JobManager {
 
     try {
       record.directory = await fs.mkdtemp(
-        path.join(os.tmpdir(), `qvb-${identifier.slice(0, 40)}-`)
+        path.join(
+          os.tmpdir(),
+          `${JOB_FOLDER_PREFIX}${identifier.slice(0, 40)}-`
+        )
       );
 
       await this.downloads.acquire(signal);
