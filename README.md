@@ -154,6 +154,22 @@ too). Smaller sources are never upscaled.
 - `Balanced`: up to 720p, recommended default.
 - `High Quality`: up to 1080p, larger output for premium releases.
 
+## Q-Tube publishing (optional)
+
+Tick "Also show it on Q-Tube right away" to publish the video so Q-Tube lists it too. The video is
+uploaded once, under a Q-Tube identifier (`qtube_vid_<title>_<id>`), and both apps point to it:
+
+- `VIDEO qtube_vid_…`: the MP4 file.
+- `DOCUMENT qtube_vid_…_metadata`: the Q-Tube entry, with the title, the full description, a
+  cover image, four preview frames, the category, the file size and the length.
+- `JSON qvb-…`: the QVB library entry, as without Q-Tube.
+
+That is one QDN resource more than a normal publish, so the fee is a little higher. Q-Tube has no
+fields for the source link, channel, original date, license or tags, so QVB adds them as a footer
+to the description. The Q-Tube category is taken from the source site's category when it is
+"Automatic"; otherwise choose one. Before publishing, QVB checks that the same Q-Tube entry does not
+exist yet.
+
 ## Helper API
 
 - `GET /health`: tools found, limits, `apiVersion` (2).
@@ -194,10 +210,11 @@ http://127.0.0.1:3001
 2. Start the local helper with `npm run server`.
 3. Open `qortal://APP/Qortal-Video-Bridge` in Qortal Hub.
 4. Confirm the helper health panel shows `yt-dlp` and `ffmpeg` as found.
-5. Paste a YouTube URL and choose the source quality and transcode preset.
-6. Wait for the helper to download and transcode the video.
+5. Paste one or more video links and choose the quality and video format. Tick "Also show it on
+   Q-Tube right away" if the video should appear in Q-Tube too.
+6. Wait for the helper to download and prepare the video.
 7. Approve the Qortal permission request.
-8. Wait for the VIDEO and JSON resources to reach QDN `READY` status.
+8. Wait for the VIDEO and JSON resources (and the Q-Tube DOCUMENT) to reach QDN `READY` status.
 9. Verify that the video appears in the library and plays in the Hub player.
 
 Publishing is not complete immediately after the approval dialog. QDN resources may briefly show

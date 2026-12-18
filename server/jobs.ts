@@ -23,6 +23,9 @@ import {
   ytDlpProgressArgs,
 } from './pipeline/progress.js';
 import {
+  EXTRACT_ATTEMPTS,
+  EXTRACT_MAX_BYTES,
+  extractTimestamps,
   frameSeekSeconds,
   THUMBNAIL_ATTEMPTS,
   THUMBNAIL_MAX_BYTES,
@@ -194,6 +197,10 @@ export class JobManager {
         outputPath,
         durationSeconds
       );
+      const qtubeExtracts = request.qtube
+        ? await this.makeExtracts(record, outputPath, durationSeconds)
+        : undefined;
+      const fileSize = (await fs.stat(outputPath)).size;
       const filename = path.basename(outputPath);
       const downloadId = this.config.registerPreparedFile({
         directory: record.directory,
@@ -214,7 +221,9 @@ export class JobManager {
           info,
           downloadId,
           filename,
-          thumbnailDataUrl
+          thumbnailDataUrl,
+          fileSize,
+          qtubeExtracts
         ),
       });
     } catch (caughtError) {
@@ -432,13 +441,49 @@ export class JobManager {
     return null;
   }
 
+  /** Hover preview frames for Q-Tube; frames that fail are left out. */
+  private async makeExtracts(
+    record: JobRecord,
+    videoPath: string,
+    durationSeconds: number
+  ): Promise<string[]> {
+    const directory = path.dirname(videoPath);
+    const output = path.join(directory, 'extract.jpg');
+    const extracts: string[] = [];
+
+    this.update(record, { message: 'Making the Q-Tube preview frames.' });
+    for (const seconds of extractTimestamps(durationSeconds)) {
+      for (const attempt of EXTRACT_ATTEMPTS) {
+        try {
+          await runProcess(
+            this.config.ffmpegBin,
+            thumbnailArgs(videoPath, output, attempt, seconds),
+            { cwd: directory, signal: record.controller.signal }
+          );
+          const bytes = await fs.readFile(output);
+          if (bytes.length <= EXTRACT_MAX_BYTES) {
+            extracts.push(`data:image/jpeg;base64,${bytes.toString('base64')}`);
+            break;
+          }
+        } catch (caughtError) {
+          if (record.controller.signal.aborted) throw caughtError;
+          break;
+        }
+      }
+    }
+    await fs.rm(output, { force: true }).catch(() => undefined);
+    return extracts;
+  }
+
   private buildResult(
     record: JobRecord,
     identifier: string,
     info: YtDlpInfo,
     downloadId: string,
     filename: string,
-    thumbnailDataUrl: string | null
+    thumbnailDataUrl: string | null,
+    fileSize: number,
+    qtubeExtracts?: string[]
   ): DownloadVideoResponse {
     const { request } = record;
     const fromSource = mapSourceInfo(info, record.source, identifier);
@@ -449,6 +494,8 @@ export class JobManager {
       identifier,
       downloadId,
       downloadUrl: `${this.config.helperBaseUrl}/downloaded/${downloadId}`,
+      fileSize,
+      qtubeExtracts,
       qdnUrl: `/arbitrary/VIDEO/${request.name}/${identifier}`,
       videoMetadata: {
         ...fromSource,

@@ -7,17 +7,28 @@ import type {
   HelperHealthResponse,
   HelperJobStatus,
 } from '../types/helper';
+import {
+  buildQtubePublishPlan,
+  guessQtubeCategory,
+  QTUBE_VIDEO_BASE,
+} from '../utils/qtube';
 import type {
   DownloadVideoRequest,
+  ImportOptions,
   DownloadVideoResponse,
   PublishJobState,
   VideoMetadata,
-  VideoEncoder,
-  VideoTranscodePreset,
 } from '../types/video';
-import { buildIdentifier } from '../types/video';
+import { buildIdentifier, DEFAULT_IMPORT_OPTIONS } from '../types/video';
+import type { QtubePublishPlan } from '../utils/qtube';
 
 const HELPER_URL = getHelperUrl();
+
+type PublishMultipleRequest = Extract<
+  Parameters<typeof qortalRequest>[0],
+  { action: 'PUBLISH_MULTIPLE_QDN_RESOURCES' }
+>;
+type ResourceToPublish = PublishMultipleRequest['resources'][number];
 
 const defaultJobState: PublishJobState = {
   phase: 'idle',
@@ -194,11 +205,7 @@ export const useVideoPublish = () => {
   }, []);
 
   const buildRequest = useCallback(
-    (
-      url: string,
-      transcodePreset: VideoTranscodePreset,
-      encoder: VideoEncoder
-    ): DownloadVideoRequest | null => {
+    (url: string, options: ImportOptions): DownloadVideoRequest | null => {
       if (!address || !publicKey || !primaryName) {
         return null;
       }
@@ -208,8 +215,9 @@ export const useVideoPublish = () => {
         publicKey,
         name: primaryName,
         identifier: buildIdentifier(url),
-        encoder,
-        transcodePreset,
+        encoder: options.encoder,
+        transcodePreset: options.transcodePreset,
+        qtube: options.qtube,
       };
     },
     [address, primaryName, publicKey]
@@ -230,12 +238,8 @@ export const useVideoPublish = () => {
    * old for this or the start failed; the video is then prepared on its turn.
    */
   const prepareInBackground = useCallback(
-    async (
-      url: string,
-      transcodePreset: VideoTranscodePreset = 'balanced',
-      encoder: VideoEncoder = 'h264'
-    ) => {
-      const payload = buildRequest(url.trim(), transcodePreset, encoder);
+    async (url: string, options: ImportOptions = DEFAULT_IMPORT_OPTIONS) => {
+      const payload = buildRequest(url.trim(), options);
       if (!payload) return null;
       try {
         if ((await getHelperApiVersion()) < 2) return null;
@@ -288,13 +292,40 @@ export const useVideoPublish = () => {
     return waitForHelperJob(jobId, showHelperStatus);
   };
 
+  /** Refuse to overwrite a Q-Tube video this name already published. */
+  const assertNotOnQtube = async (name: string, metadataIdentifier: string) => {
+    const found = (await qortalRequest({
+      action: 'SEARCH_QDN_RESOURCES',
+      service: 'DOCUMENT',
+      name,
+      identifier: metadataIdentifier,
+      exactMatchNames: true,
+      mode: 'ALL',
+      limit: 5,
+    })) as Array<{ identifier?: string; name?: string }>;
+    const exists = Array.isArray(found)
+      ? found.some(
+          (resource) =>
+            resource.identifier === metadataIdentifier &&
+            resource.name?.toLowerCase() === name.toLowerCase()
+        )
+      : false;
+    if (exists) {
+      throw new Error(
+        'This video is already on Q-Tube under your name. It was not published again.'
+      );
+    }
+  };
+
   const publishVideoBundle = async (
     videoMetadata: VideoMetadata,
     downloadUrl: string,
-    filename: string
+    filename: string,
+    qtube?: { plan: QtubePublishPlan }
   ) => {
     const { title, description } = toVideoPublishPayload(videoMetadata);
     const metadataBase64 = await objectToBase64(videoMetadata);
+    const name = videoMetadata.publisher.name;
 
     try {
       const fileResponse = await fetch(downloadUrl);
@@ -310,27 +341,66 @@ export const useVideoPublish = () => {
         type: blob.type || 'video/mp4',
       });
 
+      const qvbMetadataResource: ResourceToPublish = {
+        service: 'JSON',
+        identifier: videoMetadata.identifier,
+        name,
+        title: `${title} metadata`,
+        description: `Metadata for ${description}`,
+        filename: 'metadata.json',
+        data64: metadataBase64,
+      };
+
+      if (!qtube) {
+        return qortalRequest({
+          action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
+          resources: [
+            {
+              service: 'VIDEO',
+              identifier: videoMetadata.identifier,
+              name,
+              title,
+              description,
+              filename,
+              file,
+            },
+            qvbMetadataResource,
+          ],
+        });
+      }
+
+      // One upload: the VIDEO gets Q-Tube's name, and both Q-Tube's DOCUMENT
+      // and QVB's own JSON point to it.
+      const { plan } = qtube;
+      const qtubeTags = {
+        tags: [QTUBE_VIDEO_BASE],
+        tag1: QTUBE_VIDEO_BASE,
+      };
       return qortalRequest({
         action: 'PUBLISH_MULTIPLE_QDN_RESOURCES',
         resources: [
           {
             service: 'VIDEO',
-            identifier: videoMetadata.identifier,
-            name: videoMetadata.publisher.name,
-            title,
-            description,
-            filename,
+            identifier: plan.videoIdentifier,
+            name,
+            title: plan.qdnTitle,
+            description: plan.qdnDescription,
+            filename: plan.document.filename,
             file,
-          },
+            ...qtubeTags,
+          } as ResourceToPublish,
           {
-            service: 'JSON',
-            identifier: videoMetadata.identifier,
-            name: videoMetadata.publisher.name,
-            title: `${title} metadata`,
-            description: `Metadata for ${description}`,
-            filename: 'metadata.json',
-            data64: metadataBase64,
-          },
+            service: 'DOCUMENT',
+            identifier: plan.metadataIdentifier,
+            name,
+            title: plan.qdnTitle,
+            description: plan.qdnDescription,
+            filename: 'video_metadata.json',
+            data64: await objectToBase64(plan.document),
+            code: plan.code,
+            ...qtubeTags,
+          } as ResourceToPublish,
+          qvbMetadataResource,
         ],
       });
     } finally {
@@ -342,8 +412,7 @@ export const useVideoPublish = () => {
 
   const publishVideo = async (
     url: string,
-    transcodePreset: VideoTranscodePreset = 'balanced',
-    encoder: VideoEncoder = 'h264',
+    options: ImportOptions = DEFAULT_IMPORT_OPTIONS,
     preparedJobId?: string | null
   ) => {
     const trimmedUrl = url.trim();
@@ -357,7 +426,7 @@ export const useVideoPublish = () => {
       return null;
     }
 
-    const payload = buildRequest(trimmedUrl, transcodePreset, encoder);
+    const payload = buildRequest(trimmedUrl, options);
 
     if (!payload) {
       setJob({
@@ -385,11 +454,39 @@ export const useVideoPublish = () => {
         );
       }
 
+      const prepareQtube = async () => {
+        const video = prepared.videoMetadata;
+        const category =
+          options.qtubeCategory === 'auto'
+            ? guessQtubeCategory(video.categories)
+            : options.qtubeCategory;
+        const extracts = prepared.qtubeExtracts ?? [];
+        const videoImage = video.thumbnailUrl?.startsWith('data:')
+          ? video.thumbnailUrl
+          : extracts[0];
+        if (!videoImage) {
+          throw new Error(
+            'Q-Tube needs a cover image, and the helper could not make one. Update the helper and try again, or publish without Q-Tube.'
+          );
+        }
+        const plan = buildQtubePublishPlan({
+          video,
+          category,
+          videoImage,
+          extracts,
+          fileSize: prepared.fileSize ?? 0,
+        });
+        await assertNotOnQtube(video.publisher.name, plan.metadataIdentifier);
+        return plan;
+      };
+      const qtubePlan = options.qtube ? await prepareQtube() : null;
+
       setJob({
         phase: 'waiting-for-approval',
         error: null,
-        message:
-          'Waiting for Qortal approval to publish the video file and metadata.',
+        message: qtubePlan
+          ? 'Waiting for Qortal approval to publish the video, its Q-Tube page and metadata.'
+          : 'Waiting for Qortal approval to publish the video file and metadata.',
       });
 
       const publishedVideoMetadata: VideoMetadata = {
@@ -397,14 +494,24 @@ export const useVideoPublish = () => {
         qdn: {
           service: 'VIDEO',
           name: prepared.videoMetadata.publisher.name,
-          identifier: prepared.videoMetadata.identifier,
+          identifier:
+            qtubePlan?.videoIdentifier ?? prepared.videoMetadata.identifier,
         },
+        ...(qtubePlan
+          ? {
+              qtube: {
+                metadataIdentifier: qtubePlan.metadataIdentifier,
+                category: qtubePlan.document.category,
+              },
+            }
+          : {}),
       };
 
       await publishVideoBundle(
         publishedVideoMetadata,
         prepared.downloadUrl,
-        prepared.videoMetadata.localFilename
+        prepared.videoMetadata.localFilename,
+        qtubePlan ? { plan: qtubePlan } : undefined
       );
 
       setLastPublishedVideo(publishedVideoMetadata);

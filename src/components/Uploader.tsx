@@ -101,6 +101,10 @@ const Uploader = () => {
     setUrl,
     encoder,
     encoderSummary,
+    qtube,
+    qtubeCategory,
+    setQtube,
+    setQtubeCategory,
     transcodePreset,
     url,
   } = useUploaderForm({
@@ -121,6 +125,10 @@ const Uploader = () => {
         onProcessVideo={handleProcessVideo}
         presetSummary={presetSummary}
         queueFull={queueItems.length >= MAX_IMPORT_QUEUE_ITEMS}
+        qtube={qtube}
+        qtubeCategory={qtubeCategory}
+        setQtube={setQtube}
+        setQtubeCategory={setQtubeCategory}
         setEncoder={setEncoder}
         setTranscodePreset={setTranscodePreset}
         encoder={encoder}

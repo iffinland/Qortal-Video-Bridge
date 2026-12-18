@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DownloadVideoResponse,
   PublishJobState,
+  ImportOptions,
   VideoMetadata,
-  VideoEncoder,
-  VideoTranscodePreset,
 } from '../types/video';
 
 export const MAX_IMPORT_QUEUE_ITEMS = 20;
@@ -18,40 +17,41 @@ export type ImportQueueStatus =
   | 'failed'
   | 'skipped-duplicate';
 
-export interface ImportQueueItem {
+export interface ImportQueueItem extends ImportOptions {
   id: string;
   url: string;
   status: ImportQueueStatus;
   message: string | null;
   error: string | null;
-  encoder: VideoEncoder;
-  transcodePreset: VideoTranscodePreset;
   videoTitle?: string;
   /** Helper job started early, while the previous video was being published. */
   helperJobId?: string | null;
 }
 
-export interface ImportQueueCandidate {
+export interface ImportQueueCandidate extends ImportOptions {
   url: string;
-  encoder: VideoEncoder;
-  transcodePreset: VideoTranscodePreset;
 }
+
+const optionsOf = (item: ImportOptions): ImportOptions => ({
+  transcodePreset: item.transcodePreset,
+  encoder: item.encoder,
+  qtube: item.qtube,
+  qtubeCategory: item.qtubeCategory,
+});
 
 interface UseImportQueueParams {
   job: PublishJobState;
   onVideoPublished: (video: VideoMetadata) => void;
   publishVideo: (
     url: string,
-    transcodePreset?: VideoTranscodePreset,
-    encoder?: VideoEncoder,
+    options?: ImportOptions,
     preparedJobId?: string | null
   ) => Promise<
     (DownloadVideoResponse & { videoMetadata: VideoMetadata }) | null
   >;
   prepareInBackground: (
     url: string,
-    transcodePreset?: VideoTranscodePreset,
-    encoder?: VideoEncoder
+    options?: ImportOptions
   ) => Promise<string | null>;
   cancelHelperJob: (jobId: string) => Promise<void>;
 }
@@ -135,8 +135,7 @@ export const useImportQueue = ({
           status: 'queued' as const,
           message: 'Queued for import.',
           error: null,
-          encoder: candidate.encoder,
-          transcodePreset: candidate.transcodePreset,
+          ...optionsOf(candidate),
         })),
       ];
     });
@@ -219,8 +218,7 @@ export const useImportQueue = ({
     if (followingItem) {
       void prepareInBackground(
         followingItem.url,
-        followingItem.transcodePreset,
-        followingItem.encoder
+        optionsOf(followingItem)
       ).then((helperJobId) => {
         if (!helperJobId) return;
         setItems((current) =>
@@ -239,8 +237,7 @@ export const useImportQueue = ({
 
     const result = await publishVideo(
       nextItem.url,
-      nextItem.transcodePreset,
-      nextItem.encoder,
+      optionsOf(nextItem),
       nextItem.helperJobId
     );
     const latestJob = jobRef.current;

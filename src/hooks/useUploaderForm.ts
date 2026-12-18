@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
+  QtubeCategoryChoice,
   VideoMetadata,
   VideoEncoder,
   VideoEncoderOption,
@@ -33,6 +34,9 @@ export const useUploaderForm = ({
   const [encoder, setEncoder] = useState<VideoEncoder>('h264');
   const [transcodePreset, setTranscodePreset] =
     useState<VideoTranscodePreset>('balanced');
+  const [qtube, setQtube] = useState(false);
+  const [qtubeCategory, setQtubeCategory] =
+    useState<QtubeCategoryChoice>('auto');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   const presetSummary =
@@ -106,6 +110,8 @@ export const useUploaderForm = ({
         url: parsedUrl,
         encoder,
         transcodePreset,
+        qtube,
+        qtubeCategory,
       });
     });
 
@@ -138,6 +144,10 @@ export const useUploaderForm = ({
     setUrl,
     encoder,
     encoderSummary,
+    qtube,
+    qtubeCategory,
+    setQtube,
+    setQtubeCategory,
     transcodePreset,
     url,
   };

@@ -36,6 +36,11 @@ export interface VideoMetadata {
   chapters?: ImportedChapter[];
   license?: string;
   language?: string;
+  /** Set when the video was also published for Q-Tube. */
+  qtube?: {
+    metadataIdentifier: string;
+    category: number;
+  };
   performer?: string;
   playlist?: string;
   publishedDate?: string;
@@ -65,6 +70,25 @@ export interface VideoMetadata {
 export type VideoEncoder = 'h264' | 'av1';
 export type VideoTranscodePreset = 'small' | 'balanced' | 'high-quality';
 
+/** A Q-Tube category id, or 'auto' to pick one from the source's categories. */
+export type QtubeCategoryChoice = number | 'auto';
+
+/** How one link is imported. */
+export interface ImportOptions {
+  transcodePreset: VideoTranscodePreset;
+  encoder: VideoEncoder;
+  /** Also publish so the video shows in Q-Tube right away. */
+  qtube: boolean;
+  qtubeCategory: QtubeCategoryChoice;
+}
+
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = {
+  transcodePreset: 'balanced',
+  encoder: 'h264',
+  qtube: false,
+  qtubeCategory: 'auto',
+};
+
 export interface DownloadVideoRequest {
   url: string;
   name: string;
@@ -73,6 +97,8 @@ export interface DownloadVideoRequest {
   identifier?: string;
   encoder?: VideoEncoder;
   transcodePreset?: VideoTranscodePreset;
+  /** Also prepare what Q-Tube needs (hover preview frames). */
+  qtube?: boolean;
 }
 
 export interface DownloadVideoResponse {
@@ -84,6 +110,10 @@ export interface DownloadVideoResponse {
   qdnUrl?: string;
   publishResponse?: unknown;
   videoMetadata: VideoMetadata;
+  /** Size of the prepared file in bytes. */
+  fileSize?: number;
+  /** Hover preview frames (JPEG data URLs) when Q-Tube was requested. */
+  qtubeExtracts?: string[];
 }
 
 export interface PublishJobState {

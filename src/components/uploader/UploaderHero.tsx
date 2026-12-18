@@ -3,8 +3,10 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   CircularProgress,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
@@ -12,7 +14,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { QTUBE_CATEGORIES } from '../../utils/qtube';
 import type {
+  QtubeCategoryChoice,
   VideoEncoder,
   VideoEncoderOption,
   VideoTranscodePreset,
@@ -45,7 +49,11 @@ interface UploaderHeroProps {
   isBusy: boolean;
   onProcessVideo: () => void;
   presetSummary: VideoTranscodePresetOption;
+  qtube: boolean;
+  qtubeCategory: QtubeCategoryChoice;
   queueFull: boolean;
+  setQtube: (value: boolean) => void;
+  setQtubeCategory: (value: QtubeCategoryChoice) => void;
   setEncoder: (mode: VideoEncoder) => void;
   setTranscodePreset: (preset: VideoTranscodePreset) => void;
   setUrl: (value: string) => void;
@@ -62,7 +70,11 @@ export const UploaderHero = ({
   isBusy,
   onProcessVideo,
   presetSummary,
+  qtube,
+  qtubeCategory,
   queueFull,
+  setQtube,
+  setQtubeCategory,
   setEncoder,
   setTranscodePreset,
   setUrl,
@@ -214,6 +226,58 @@ export const UploaderHero = ({
               {presetSummary.description}
             </Typography>
           </Stack>
+        </Stack>
+
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          alignItems={{ md: 'center' }}
+          sx={{
+            px: 2,
+            py: 1.5,
+            borderRadius: 3,
+            backgroundColor: 'var(--vb-surface-soft)',
+          }}
+        >
+          <Stack sx={{ flex: 1 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={qtube}
+                  onChange={(event) => setQtube(event.target.checked)}
+                />
+              }
+              label="Also show it on Q-Tube right away"
+            />
+            <Typography variant="body2" color="text.secondary">
+              The video is uploaded once and appears both here and in Q-Tube,
+              with its title, description, cover and preview frames. This adds
+              one more QDN entry, so the publish fee is a little higher.
+            </Typography>
+          </Stack>
+
+          <FormControl sx={{ minWidth: 240 }} disabled={!qtube}>
+            <InputLabel id="qtube-category-label">Q-Tube category</InputLabel>
+            <Select
+              labelId="qtube-category-label"
+              value={String(qtubeCategory)}
+              label="Q-Tube category"
+              onChange={(event) =>
+                setQtubeCategory(
+                  event.target.value === 'auto'
+                    ? 'auto'
+                    : Number(event.target.value)
+                )
+              }
+            >
+              <MenuItem value="auto">Automatic (from the source site)</MenuItem>
+              {QTUBE_CATEGORIES.map((category) => (
+                <MenuItem key={category.id} value={String(category.id)}>
+                  {category.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         </Stack>
       </Stack>
     </CardContent>

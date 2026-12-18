@@ -243,6 +243,17 @@ export const VideoCard = ({
                   label={`${PLATFORM_LABELS[video.sourcePlatform ?? 'youtube'] ?? 'Source'}: ${formatVideoDate(video.originalPublishDate)}`}
                 />
               ) : null}
+              {video.qtube ? (
+                <Chip
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  clickable
+                  component="a"
+                  href={`qortal://APP/Q-Tube/video/${encodeURIComponent(video.publisher.name)}/${encodeURIComponent(video.qtube.metadataIdentifier)}`}
+                  label="Also on Q-Tube"
+                />
+              ) : null}
             </Stack>
 
             <Typography variant="body2" color="text.secondary">

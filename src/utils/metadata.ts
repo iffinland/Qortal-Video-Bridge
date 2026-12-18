@@ -78,6 +78,15 @@ export const deleteVideoResources = async (video: VideoMetadata) => {
         identifier: video.identifier,
         name: video.publisher.name,
       },
+      ...(video.qtube
+        ? [
+            {
+              service: 'DOCUMENT' as const,
+              identifier: video.qtube.metadataIdentifier,
+              name: video.publisher.name,
+            },
+          ]
+        : []),
     ],
   });
 };

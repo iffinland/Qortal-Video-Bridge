@@ -45,3 +45,18 @@ export const frameSeekSeconds = (durationSeconds: number) =>
   durationSeconds > 0
     ? Math.min(Math.max(1, durationSeconds * 0.1), durationSeconds / 2, 60)
     : 0;
+
+/** Hover previews for Q-Tube: four frames spread over the video. */
+export const EXTRACT_MAX_BYTES = 60 * 1024;
+export const EXTRACT_ATTEMPTS: ThumbnailAttempt[] = [
+  { width: 480, quality: 6 },
+  { width: 360, quality: 10 },
+];
+
+export const extractTimestamps = (durationSeconds: number) => {
+  if (!(durationSeconds > 0)) return [0];
+  if (durationSeconds < 4) return [durationSeconds / 2];
+  return [0.2, 0.4, 0.6, 0.8].map(
+    (share) => Math.round(durationSeconds * share * 10) / 10
+  );
+};
