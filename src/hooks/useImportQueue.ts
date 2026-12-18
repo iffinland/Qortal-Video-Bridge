@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DownloadVideoResponse,
   PublishJobState,
+  ImportOptions,
   VideoMetadata,
-  VideoSourceQualityMode,
-  VideoTranscodePreset,
 } from '../types/video';
 
 export const MAX_IMPORT_QUEUE_ITEMS = 20;
@@ -18,33 +17,45 @@ export type ImportQueueStatus =
   | 'failed'
   | 'skipped-duplicate';
 
-export interface ImportQueueItem {
+export interface ImportQueueItem extends ImportOptions {
   id: string;
   url: string;
   status: ImportQueueStatus;
   message: string | null;
   error: string | null;
-  sourceQualityMode: VideoSourceQualityMode;
-  transcodePreset: VideoTranscodePreset;
   videoTitle?: string;
+  /** Helper job started early, while the previous video was being published. */
+  helperJobId?: string | null;
 }
 
-export interface ImportQueueCandidate {
+export interface ImportQueueCandidate extends ImportOptions {
   url: string;
-  sourceQualityMode: VideoSourceQualityMode;
-  transcodePreset: VideoTranscodePreset;
 }
+
+const optionsOf = (item: ImportOptions): ImportOptions => ({
+  transcodePreset: item.transcodePreset,
+  encoder: item.encoder,
+  qtube: item.qtube,
+  qtubeCategory: item.qtubeCategory,
+});
 
 interface UseImportQueueParams {
   job: PublishJobState;
+  /** The newest publish state, also before React re-renders. */
+  getLatestJob?: () => PublishJobState;
   onVideoPublished: (video: VideoMetadata) => void;
   publishVideo: (
     url: string,
-    transcodePreset?: VideoTranscodePreset,
-    sourceQualityMode?: VideoSourceQualityMode
+    options?: ImportOptions,
+    preparedJobId?: string | null
   ) => Promise<
     (DownloadVideoResponse & { videoMetadata: VideoMetadata }) | null
   >;
+  prepareInBackground: (
+    url: string,
+    options?: ImportOptions
+  ) => Promise<string | null>;
+  cancelHelperJob: (jobId: string) => Promise<void>;
 }
 
 const createQueueId = () => {
@@ -83,8 +94,11 @@ const mapJobPhaseToQueueStatus = (
 
 export const useImportQueue = ({
   job,
+  getLatestJob,
   onVideoPublished,
   publishVideo,
+  prepareInBackground,
+  cancelHelperJob,
 }: UseImportQueueParams) => {
   const [items, setItems] = useState<ImportQueueItem[]>([]);
   const [isPaused, setIsPaused] = useState(false);
@@ -124,8 +138,7 @@ export const useImportQueue = ({
           status: 'queued' as const,
           message: 'Queued for import.',
           error: null,
-          sourceQualityMode: candidate.sourceQualityMode,
-          transcodePreset: candidate.transcodePreset,
+          ...optionsOf(candidate),
         })),
       ];
     });
@@ -133,13 +146,20 @@ export const useImportQueue = ({
     return addedCount;
   }, []);
 
-  const removeItem = useCallback((id: string) => {
-    if (activeItemIdRef.current === id) {
-      return;
-    }
+  const removeItem = useCallback(
+    (id: string) => {
+      if (activeItemIdRef.current === id) {
+        return;
+      }
 
-    setItems((current) => current.filter((item) => item.id !== id));
-  }, []);
+      const removed = itemsRef.current.find((item) => item.id === id);
+      if (removed?.helperJobId) {
+        void cancelHelperJob(removed.helperJobId);
+      }
+      setItems((current) => current.filter((item) => item.id !== id));
+    },
+    [cancelHelperJob]
+  );
 
   const retryItem = useCallback((id: string) => {
     setItems((current) =>
@@ -150,6 +170,7 @@ export const useImportQueue = ({
               status: 'queued',
               message: 'Queued for retry.',
               error: null,
+              helperJobId: null,
             }
           : item
       )
@@ -191,12 +212,38 @@ export const useImportQueue = ({
       )
     );
 
+    // Start the following video now, so it downloads while this one waits
+    // for approval and upload. One video ahead keeps disk use small.
+    const followingItem = itemsRef.current.find(
+      (item) =>
+        item.status === 'queued' && item.id !== nextItem.id && !item.helperJobId
+    );
+    if (followingItem) {
+      void prepareInBackground(
+        followingItem.url,
+        optionsOf(followingItem)
+      ).then((helperJobId) => {
+        if (!helperJobId) return;
+        setItems((current) =>
+          current.map((item) =>
+            item.id === followingItem.id && item.status === 'queued'
+              ? {
+                  ...item,
+                  helperJobId,
+                  message: 'Preparing in the background.',
+                }
+              : item
+          )
+        );
+      });
+    }
+
     const result = await publishVideo(
       nextItem.url,
-      nextItem.transcodePreset,
-      nextItem.sourceQualityMode
+      optionsOf(nextItem),
+      nextItem.helperJobId
     );
-    const latestJob = jobRef.current;
+    const latestJob = getLatestJob?.() ?? jobRef.current;
 
     if (result?.success) {
       onVideoPublished(result.videoMetadata);
@@ -230,7 +277,13 @@ export const useImportQueue = ({
 
     activeItemIdRef.current = null;
     isProcessingRef.current = false;
-  }, [isPaused, onVideoPublished, publishVideo]);
+  }, [
+    getLatestJob,
+    isPaused,
+    onVideoPublished,
+    prepareInBackground,
+    publishVideo,
+  ]);
 
   useEffect(() => {
     void processNext();
@@ -250,13 +303,16 @@ export const useImportQueue = ({
           ? {
               ...item,
               status: nextStatus,
-              message: job.message,
+              message:
+                job.progress != null && job.phase === 'downloading'
+                  ? `${job.message ?? ''} ${Math.round(job.progress * 100)}%`.trim()
+                  : job.message,
               error: job.error,
             }
           : item
       )
     );
-  }, [job.error, job.message, job.phase]);
+  }, [job.error, job.message, job.phase, job.progress]);
 
   const queuedCount = items.filter((item) => item.status === 'queued').length;
   const activeItem =

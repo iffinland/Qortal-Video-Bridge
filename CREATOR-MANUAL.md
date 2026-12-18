@@ -1,71 +1,51 @@
-# VideoBox Bridge Creator Manual
+# Qortal Video Bridge: creator guide
 
-This repository now keeps creator and tester documentation in the `release/tester-kit/`
-folder so the final sharing package has one clear home.
+Qortal Video Bridge copies videos from YouTube, Rumble, Odysee, BitChute, PeerTube and other
+sites to Qortal. It has two parts: the app in Qortal Hub, and a small helper on your computer
+that downloads and prepares the videos.
 
-## Documentation Index
+## Set up (once)
 
-- `release/tester-kit/QUICK-START.md`
-  - shortest possible setup path for a new tester
-- `release/tester-kit/FULL-MANUAL.md`
-  - complete step-by-step install and usage guide
-- `release/tester-kit/TEST-CHECKLIST.md`
-  - structured testing checklist for different presets and video lengths
-- `release/tester-kit/PACKAGING-PLAN.md`
-  - how to assemble the files that will be shared with testers
+1. Open `qortal://APP/Qortal-Video-Bridge` in Qortal Hub. The app shows the setup steps and the
+   download address for your computer.
+2. Copy that address into your web browser to download the helper.
+3. Open the downloaded file and install it.
+   - Windows: click Install. If Windows says "Windows protected your PC", click "More info",
+     then "Run anyway".
+   - Ubuntu, Debian, Linux Mint: your software installer opens; click Install.
+   - Other Linux: allow the `.AppImage` file to run as a program (right-click, Properties,
+     Permissions), then double-click it.
+4. The helper page opens in your browser. Wait until every step has a check mark (the helper
+   downloads its video tools; this takes a few minutes once).
+5. Go back to Qortal Hub. The app finds the helper by itself.
 
-## Recommended Reading Order
+From then on the helper starts by itself whenever you log in. To open its page again, start
+"Qortal Video Bridge" from the Start menu or app menu.
 
-1. `PACKAGING-PLAN.md`
-2. `QUICK-START.md`
-3. `FULL-MANUAL.md`
-4. `TEST-CHECKLIST.md`
+## Publish a video
 
-## Current Product Model
+1. Paste one or more video links into the app.
+2. Choose the quality. "Fast (H.264)" is the right choice almost always.
+3. Tick "Also show it on Q-Tube right away" if the video should appear in Q-Tube too.
+4. Press the button, approve the Qortal request in Hub, and wait until the video is ready.
 
-VideoBox Bridge is a local-first Qortal creator tool.
+## When something does not work
 
-The system has two required parts:
+- The app shows setup steps although the helper is installed: start "Qortal Video Bridge" from
+  the Start menu or app menu.
+- A video site refuses the download: try again later. Some sites block often.
+- YouTube asks you to sign in: the helper can use your browser's YouTube sign-in. Write the
+  browser name in the helper's `settings.env` file, for example
+  `YT_DLP_COOKIES_FROM_BROWSER=firefox` (or `chrome`, `chromium`). The file is in
+  `~/.local/share/qortal-video-bridge` on Linux and `%LOCALAPPDATA%\QortalVideoBridge` on
+  Windows. These cookies are sent to YouTube only.
+- You use Qortal Hub with a node on another computer: open `http://127.0.0.1:3001` and press
+  "Allow" next to your node's address.
 
-- the q-app frontend published from `dist/`
-- the local helper started from this repository
+## Video format
 
-In the packaged tester kit this becomes:
+- Fast (H.264, recommended): the default. Most YouTube videos need no conversion at all.
+- Smaller files (AV1, slow): smaller files on QDN, but converting takes much longer.
 
-- publish the ready frontend from `tester-kit/app/dist`
-- start the helper from `tester-kit/helper`
-- or use `tester-kit/start-helper.sh`
-
-The frontend alone is not enough. Real video processing happens in the helper through:
-
-- `yt-dlp`
-- `ffmpeg`
-
-If a guide shows:
-
-- `YT_DLP_COOKIES_FROM_BROWSER=`
-
-the creator must write the browser name they actually use, for example:
-
-- `YT_DLP_COOKIES_FROM_BROWSER=firefox`
-- `YT_DLP_COOKIES_FROM_BROWSER=chrome`
-- `YT_DLP_COOKIES_FROM_BROWSER=chromium`
-
-## Current Recommended Tester Mode
-
-Use these defaults when sharing the tool for broad testing:
-
-- `TRANSCODE_PROFILE=workflow-test`
-- `DEFAULT_TRANSCODE_PRESET=balanced`
-
-This keeps setup lighter and makes the complete publishing flow easier to validate on mixed hardware.
-
-## Final Encoding Note
-
-The long-term Qortal-oriented target remains:
-
-- video codec: AV1
-- audio codec: Opus
-- container: MP4
-
-But the current tester path should prioritize stability and successful end-to-end validation first.
+`DEFAULT_ENCODER=h264` and `DEFAULT_TRANSCODE_PRESET=balanced` in `settings.env` set the
+defaults.

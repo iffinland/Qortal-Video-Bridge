@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
+  QtubeCategoryChoice,
   VideoMetadata,
-  VideoSourceQualityMode,
-  VideoSourceQualityModeOption,
+  VideoEncoder,
+  VideoEncoderOption,
   VideoTranscodePreset,
   VideoTranscodePresetOption,
 } from '../types/video';
@@ -10,20 +11,7 @@ import {
   MAX_IMPORT_QUEUE_ITEMS,
   type ImportQueueCandidate,
 } from './useImportQueue';
-
-const extractVideoFingerprint = (value: string) => {
-  try {
-    const url = new URL(value.trim());
-
-    if (url.hostname.includes('youtu.be')) {
-      return url.pathname.slice(1);
-    }
-
-    return url.searchParams.get('v') || value.trim();
-  } catch {
-    return value.trim();
-  }
-};
+import { checkSourceUrl, sourceFingerprint } from '../types/sources';
 
 interface UseUploaderFormParams {
   currentQueueUrls: string[];
@@ -31,7 +19,7 @@ interface UseUploaderFormParams {
   enqueueItems: (items: ImportQueueCandidate[]) => number;
   knownVideos: VideoMetadata[];
   presetOptions: VideoTranscodePresetOption[];
-  sourceQualityOptions: VideoSourceQualityModeOption[];
+  encoderOptions: VideoEncoderOption[];
 }
 
 export const useUploaderForm = ({
@@ -40,13 +28,15 @@ export const useUploaderForm = ({
   enqueueItems,
   knownVideos,
   presetOptions,
-  sourceQualityOptions,
+  encoderOptions,
 }: UseUploaderFormParams) => {
   const [url, setUrl] = useState('');
-  const [sourceQualityMode, setSourceQualityMode] =
-    useState<VideoSourceQualityMode>('compatibility');
+  const [encoder, setEncoder] = useState<VideoEncoder>('h264');
   const [transcodePreset, setTranscodePreset] =
     useState<VideoTranscodePreset>('balanced');
+  const [qtube, setQtube] = useState(false);
+  const [qtubeCategory, setQtubeCategory] =
+    useState<QtubeCategoryChoice>('auto');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   const presetSummary =
@@ -56,14 +46,13 @@ export const useUploaderForm = ({
         presetOptions[1],
       [presetOptions, transcodePreset]
     ) || presetOptions[0];
-  const sourceQualitySummary =
+  const encoderSummary =
     useMemo(
       () =>
-        sourceQualityOptions.find(
-          (option) => option.key === sourceQualityMode
-        ) || sourceQualityOptions[0],
-      [sourceQualityMode, sourceQualityOptions]
-    ) || sourceQualityOptions[0];
+        encoderOptions.find((option) => option.key === encoder) ||
+        encoderOptions[0],
+      [encoder, encoderOptions]
+    ) || encoderOptions[0];
 
   useEffect(() => {
     if (defaultPreset) {
@@ -82,22 +71,28 @@ export const useUploaderForm = ({
     );
 
     if (!parsedUrls.length) {
-      setDuplicateWarning('Add at least one YouTube URL before queueing.');
+      setDuplicateWarning('Add at least one video link before queueing.');
       return;
     }
 
     const queueFingerprints = new Set(
-      currentQueueUrls.map((queueUrl) => extractVideoFingerprint(queueUrl))
+      currentQueueUrls.map((queueUrl) => sourceFingerprint(queueUrl))
     );
     const candidates: ImportQueueCandidate[] = [];
     const skipped: string[] = [];
 
     parsedUrls.forEach((parsedUrl) => {
-      const nextFingerprint = extractVideoFingerprint(parsedUrl);
+      const check = checkSourceUrl(parsedUrl);
+      if (!check.ok) {
+        skipped.push(`Not added (${check.reason}): ${parsedUrl}`);
+        return;
+      }
+
+      const nextFingerprint = sourceFingerprint(parsedUrl);
       const duplicate = knownVideos.find(
         (video) =>
           video.sourceUrl.trim() === parsedUrl ||
-          extractVideoFingerprint(video.sourceUrl) === nextFingerprint
+          sourceFingerprint(video.sourceUrl) === nextFingerprint
       );
 
       if (duplicate) {
@@ -113,8 +108,10 @@ export const useUploaderForm = ({
       queueFingerprints.add(nextFingerprint);
       candidates.push({
         url: parsedUrl,
-        sourceQualityMode,
+        encoder,
         transcodePreset,
+        qtube,
+        qtubeCategory,
       });
     });
 
@@ -142,11 +139,15 @@ export const useUploaderForm = ({
     duplicateWarning,
     handleProcessVideo,
     presetSummary,
-    setSourceQualityMode,
+    setEncoder,
     setTranscodePreset,
     setUrl,
-    sourceQualityMode,
-    sourceQualitySummary,
+    encoder,
+    encoderSummary,
+    qtube,
+    qtubeCategory,
+    setQtube,
+    setQtubeCategory,
     transcodePreset,
     url,
   };

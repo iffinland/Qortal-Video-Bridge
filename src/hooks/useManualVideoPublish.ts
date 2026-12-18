@@ -80,11 +80,10 @@ export const useManualVideoPublish = () => {
         title
       );
       const now = new Date().toISOString();
-      const sourceUrl = form.sourceType === 'upload' ? '' : form.sourceUrl.trim();
+      const sourceUrl =
+        form.sourceType === 'upload' ? '' : form.sourceUrl.trim();
       const linkedResource =
-        form.sourceType !== 'upload'
-          ? parseVideoResourceLink(sourceUrl)
-          : null;
+        form.sourceType !== 'upload' ? parseVideoResourceLink(sourceUrl) : null;
 
       if (form.sourceType === 'upload' && !form.videoFile) {
         throw new Error('Choose a video file before publishing.');
@@ -106,11 +105,11 @@ export const useManualVideoPublish = () => {
             identifier: thumbnailIdentifier,
           }
         : undefined;
-      const thumbnailUrl =
-        qdnThumbnail
-          ? buildThumbnailPath(qdnThumbnail.name, qdnThumbnail.identifier)
-          : undefined;
-      const playlist = normalizeText(form.newPlaylist) || normalizeText(form.playlist);
+      const thumbnailUrl = qdnThumbnail
+        ? buildThumbnailPath(qdnThumbnail.name, qdnThumbnail.identifier)
+        : undefined;
+      const playlist =
+        normalizeText(form.newPlaylist) || normalizeText(form.playlist);
 
       const videoMetadata: VideoMetadata = {
         videoId: identifier,
@@ -143,19 +142,24 @@ export const useManualVideoPublish = () => {
             : undefined,
       };
       const metadataBase64 = await objectToBase64(videoMetadata);
-      const metadataTitle = toQdnText(`${title} metadata`, MAX_QDN_TITLE_LENGTH);
-      const metadataDescription =
-        toQdnText(
-          descriptionText || `Manual video entry for ${sourceUrl || title}`,
-          MAX_QDN_DESCRIPTION_LENGTH
-        );
+      const metadataTitle = toQdnText(
+        `${title} metadata`,
+        MAX_QDN_TITLE_LENGTH
+      );
+      const metadataDescription = toQdnText(
+        descriptionText || `Manual video entry for ${sourceUrl || title}`,
+        MAX_QDN_DESCRIPTION_LENGTH
+      );
       const thumbnailResource = form.thumbnailFile
         ? {
             service: 'THUMBNAIL' as const,
             identifier: thumbnailIdentifier,
             name: primaryName,
             title: toQdnText(`${title} thumbnail`, MAX_QDN_TITLE_LENGTH),
-            description: toQdnText(`Thumbnail for ${title}`, MAX_QDN_DESCRIPTION_LENGTH),
+            description: toQdnText(
+              `Thumbnail for ${title}`,
+              MAX_QDN_DESCRIPTION_LENGTH
+            ),
             filename: form.thumbnailFile.name,
             file: form.thumbnailFile,
           }
@@ -176,7 +180,10 @@ export const useManualVideoPublish = () => {
           identifier,
           name: primaryName,
           title: toQdnText(title, MAX_QDN_TITLE_LENGTH),
-          description: toQdnText(descriptionText || 'Uploaded video', MAX_QDN_DESCRIPTION_LENGTH),
+          description: toQdnText(
+            descriptionText || 'Uploaded video',
+            MAX_QDN_DESCRIPTION_LENGTH
+          ),
           filename: videoFile.name,
           file: videoFile,
         });

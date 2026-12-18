@@ -54,7 +54,11 @@ export const EditVideoDialog = ({
       });
       onClose();
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : 'Failed to save edits.');
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Failed to save edits.'
+      );
     } finally {
       setIsSaving(false);
     }
@@ -82,7 +86,9 @@ export const EditVideoDialog = ({
             label="Title"
             value={draft?.title || ''}
             onChange={(event) =>
-              setDraft((current) => (current ? { ...current, title: event.target.value } : current))
+              setDraft((current) =>
+                current ? { ...current, title: event.target.value } : current
+              )
             }
             fullWidth
           />
@@ -92,7 +98,9 @@ export const EditVideoDialog = ({
             value={draft?.description || ''}
             onChange={(event) =>
               setDraft((current) =>
-                current ? { ...current, description: event.target.value } : current
+                current
+                  ? { ...current, description: event.target.value }
+                  : current
               )
             }
             fullWidth

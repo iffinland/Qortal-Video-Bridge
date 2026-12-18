@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import type { Resource, ResourceKey } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import {
   capitalizeAll,
@@ -9,7 +10,7 @@ import {
 // Load all locale JSON files
 const modules = import.meta.glob('./locales/**/*.json', {
   eager: true,
-}) as Record<string, any>;
+}) as Record<string, { default: ResourceKey }>;
 
 // Dynamically detect unique language codes
 export const supportedLanguages: string[] = Array.from(
@@ -24,7 +25,7 @@ export const supportedLanguages: string[] = Array.from(
 );
 
 // Construct i18n resources object
-const resources: Record<string, Record<string, any>> = {};
+const resources: Resource = {};
 
 for (const path in modules) {
   // Path format: './locales/en/core.json'
@@ -38,9 +39,9 @@ for (const path in modules) {
 
 i18n
   .use(initReactI18next)
-  .use(capitalizeAll as any)
-  .use(capitalizeFirstChar as any)
-  .use(capitalizeFirstWord as any)
+  .use(capitalizeAll)
+  .use(capitalizeFirstChar)
+  .use(capitalizeFirstWord)
   .init({
     resources,
     fallbackLng: 'en',

@@ -51,7 +51,9 @@ export const SupportProjectDialog = ({
       onSuccess();
       onClose();
     } catch (caughtError) {
-      setError(getQortalActionErrorMessage(caughtError, 'Support payment failed.'));
+      setError(
+        getQortalActionErrorMessage(caughtError, 'Support payment failed.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -85,14 +87,16 @@ export const SupportProjectDialog = ({
 
           {isSubmitting ? (
             <Alert severity="warning">
-              Waiting for Qortal approval. Please confirm the payment in the popup
-              window.
+              Waiting for Qortal approval. Please confirm the payment in the
+              popup window.
             </Alert>
           ) : null}
 
           <Typography variant="body2">
             Wallet balance:{' '}
-            {isLoading ? 'Loading...' : `${balance?.toFixed(8) || '0.00000000'} QORT`}
+            {isLoading
+              ? 'Loading...'
+              : `${balance?.toFixed(8) || '0.00000000'} QORT`}
           </Typography>
 
           <TextField
@@ -108,7 +112,11 @@ export const SupportProjectDialog = ({
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 3 }}>
         <Button onClick={onClose}>Cancel</Button>
-        <Button onClick={handleSend} variant="contained" disabled={isSubmitting}>
+        <Button
+          onClick={handleSend}
+          variant="contained"
+          disabled={isSubmitting}
+        >
           {isSubmitting ? 'Sending...' : 'Send Support'}
         </Button>
       </DialogActions>

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useHelperMonitor } from './useHelperMonitor';
 
 export const useHelperPanel = () => {
-  const [helperSuccessMessage, setHelperSuccessMessage] = useState<string | null>(null);
+  const [helperSuccessMessage, setHelperSuccessMessage] = useState<
+    string | null
+  >(null);
   const {
     actionError,
     cleanupHelper,

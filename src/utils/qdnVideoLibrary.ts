@@ -98,7 +98,8 @@ const normalizeFetchedVideo = (
 const buildFallbackVideo = (resource: SearchResourceResult): VideoMetadata => {
   const resourceTimestamp = resource.created || resource.updated || Date.now();
   const fallbackTitle =
-    resource.metadata?.title?.trim() || `Published video ${resource.identifier}`;
+    resource.metadata?.title?.trim() ||
+    `Published video ${resource.identifier}`;
   const fallbackDescription =
     resource.metadata?.description?.trim() ||
     'Recovered from your published VIDEO resource because JSON metadata was unavailable.';
@@ -209,16 +210,24 @@ export const loadPublishedVideos = async (
   }
 
   const normalizedPrimaryName = primaryName.trim();
-  const metadataSearch = await searchAllResourcesByPrefix('JSON', normalizedPrimaryName);
-  const videoSearch = await searchAllResourcesByPrefix('VIDEO', normalizedPrimaryName);
-
-  const managedMetadataResources = metadataSearch.items.filter((resource) =>
-    resource.identifier.startsWith(`${VIDEO_IDENTIFIER_PREFIX}-`) &&
-    resource.name === normalizedPrimaryName
+  const metadataSearch = await searchAllResourcesByPrefix(
+    'JSON',
+    normalizedPrimaryName
   );
-  const managedVideoResources = videoSearch.items.filter((resource) =>
-    resource.identifier.startsWith(`${VIDEO_IDENTIFIER_PREFIX}-`) &&
-    resource.name === normalizedPrimaryName
+  const videoSearch = await searchAllResourcesByPrefix(
+    'VIDEO',
+    normalizedPrimaryName
+  );
+
+  const managedMetadataResources = metadataSearch.items.filter(
+    (resource) =>
+      resource.identifier.startsWith(`${VIDEO_IDENTIFIER_PREFIX}-`) &&
+      resource.name === normalizedPrimaryName
+  );
+  const managedVideoResources = videoSearch.items.filter(
+    (resource) =>
+      resource.identifier.startsWith(`${VIDEO_IDENTIFIER_PREFIX}-`) &&
+      resource.name === normalizedPrimaryName
   );
 
   const fetchedVideos = await Promise.allSettled(
@@ -230,13 +239,20 @@ export const loadPublishedVideos = async (
         identifier: resource.identifier,
       });
 
-      return normalizeFetchedVideo(resource, parseFetchedVideo(response) as VideoMetadata);
+      return normalizeFetchedVideo(
+        resource,
+        parseFetchedVideo(response) as VideoMetadata
+      );
     })
   );
 
   const metadataVideoMap = fetchedVideos.reduce<Record<string, VideoMetadata>>(
     (accumulator, video) => {
-      if (video.status !== 'fulfilled' || !video.value || !isManagedVideo(video.value)) {
+      if (
+        video.status !== 'fulfilled' ||
+        !video.value ||
+        !isManagedVideo(video.value)
+      ) {
         return accumulator;
       }
 
@@ -248,7 +264,8 @@ export const loadPublishedVideos = async (
 
       if (
         !current ||
-        new Date(video.value.createdAt).getTime() > new Date(current.createdAt).getTime()
+        new Date(video.value.createdAt).getTime() >
+          new Date(current.createdAt).getTime()
       ) {
         accumulator[video.value.identifier] = video.value;
       }
@@ -279,7 +296,10 @@ export const loadPublishedVideos = async (
   );
 
   Object.values(metadataVideoMap).forEach((video) => {
-    if (video.publisher.name === normalizedPrimaryName && !videos[video.identifier]) {
+    if (
+      video.publisher.name === normalizedPrimaryName &&
+      !videos[video.identifier]
+    ) {
       videos[video.identifier] = video;
     }
   });
@@ -291,8 +311,12 @@ export const loadPublishedVideos = async (
       metadataVideoCount: Object.keys(metadataVideoMap).length,
       metadataPagesFetched: metadataSearch.pagesFetched,
       videoPagesFetched: videoSearch.pagesFetched,
-      metadataResourceIdentifiers: managedMetadataResources.map((resource) => resource.identifier),
-      videoResourceIdentifiers: managedVideoResources.map((resource) => resource.identifier),
+      metadataResourceIdentifiers: managedMetadataResources.map(
+        (resource) => resource.identifier
+      ),
+      videoResourceIdentifiers: managedVideoResources.map(
+        (resource) => resource.identifier
+      ),
       finalVideoIdentifiers: Object.keys(videos),
     },
     videos,

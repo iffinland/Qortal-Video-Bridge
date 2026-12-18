@@ -15,7 +15,9 @@ export const getQortalActionErrorMessage = (
         : '';
 
   const errorCode =
-    typeof errorRecord?.error === 'string' ? errorRecord.error.toLowerCase() : '';
+    typeof errorRecord?.error === 'string'
+      ? errorRecord.error.toLowerCase()
+      : '';
 
   if (
     errorCode === 'timeout' ||

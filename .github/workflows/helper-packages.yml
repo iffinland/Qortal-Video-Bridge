@@ -1,0 +1,204 @@
+name: Helper packages
+
+# Builds the helper installers and tests them on clean Ubuntu and Windows
+# machines: install, start, tool download, one video, uninstall.
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: Video link for the test job (YouTube blocks GitHub's machines)
+        default: https://rumble.com/v7jzsi4-covered-while-i-sleep-powerful-night-prayer-for-gods-protection-and-peace.html
+  push:
+    branches: [next-release]
+    tags: ['v*']
+    # Documentation alone does not need new installers.
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+env:
+  VIDEO_URL: ${{ inputs.video_url || 'https://rumble.com/v7jzsi4-covered-while-i-sleep-powerful-night-prayer-for-gods-protection-and-peace.html' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y nsis librsvg2-bin imagemagick
+      - run: npm ci
+      - run: npx tsc -b && npx tsc -p tsconfig.server.json --noEmit
+      - run: npm test
+      - run: bash scripts/package-linux.sh
+      - run: bash scripts/package-appimage.sh
+      - run: bash scripts/package-windows.sh
+      - name: Q-app zip for QDN (APP/Qortal-Video-Bridge)
+        run: |
+          npx vite build
+          (cd dist && zip -qr "../release/output/qortal-video-bridge-qapp.zip" .)
+      - run: cd release/output && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helper-packages
+          path: release/output/*
+          if-no-files-found: error
+
+  test-ubuntu:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helper-packages
+      - name: Install the .deb
+        run: sudo apt-get update && sudo apt-get install -y ./qortal-video-bridge_amd64.deb
+      - name: Start the helper the way the app menu does
+        run: |
+          # No user session here, so the launcher runs the helper itself.
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "$@" > %s/opened.txt\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x "$RUNNER_TEMP/bin/xdg-open"
+          PATH="$RUNNER_TEMP/bin:$PATH" nohup qortal-video-bridge > "$RUNNER_TEMP/helper.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3001/health && break; sleep 1; done
+          # The launcher opens the helper page once the helper answers.
+          for i in $(seq 1 30); do [ -f "$RUNNER_TEMP/opened.txt" ] && break; sleep 1; done
+          echo; cat "$RUNNER_TEMP/opened.txt"
+      - name: Wait for the video tools
+        run: |
+          for i in $(seq 1 300); do
+            if curl -sf http://127.0.0.1:3001/health | grep -q '"ok":true'; then
+              curl -s http://127.0.0.1:3001/setup/status; exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/helper.log"; exit 1
+      - name: Refuse other web pages
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://evil.example' http://127.0.0.1:3001/health)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:3001' http://127.0.0.1:3001/health)" = 421
+      # Video sites often block GitHub's machines (YouTube asks for a sign-in,
+      # Rumble answers 403), so a failure here does not fail the run.
+      - name: Prepare one video
+        continue-on-error: true
+        run: |
+          id=$(curl -sf -X POST -H 'Content-Type: application/json' \
+            -d "{\"url\":\"$VIDEO_URL\",\"name\":\"ci\",\"address\":\"Qci\",\"publicKey\":\"pk\"}" \
+            http://127.0.0.1:3001/jobs | python3 -c 'import json,sys; print(json.load(sys.stdin)["jobId"])')
+          for i in $(seq 1 300); do
+            status=$(curl -s http://127.0.0.1:3001/jobs/$id)
+            phase=$(echo "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin)["phase"])')
+            case $phase in ready) echo "$status" | head -c 600; exit 0;; error|cancelled) echo "$status"; exit 1;; esac
+            sleep 2
+          done
+          exit 1
+      - name: Remove the package
+        run: |
+          pkill -f /opt/qortal-video-bridge/qvb-helper.mjs || true
+          sudo apt-get remove -y qortal-video-bridge
+          test ! -e /opt/qortal-video-bridge/qvb-helper.mjs
+
+  test-appimage:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helper-packages
+      - name: Run the AppImage like a double-click
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "$@" > %s/opened.txt\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x Qortal-Video-Bridge-x86_64.AppImage
+          PATH="$RUNNER_TEMP/bin:$PATH" APPIMAGE_EXTRACT_AND_RUN=1 ./Qortal-Video-Bridge-x86_64.AppImage
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3001/health && break; sleep 1; done
+          # The launcher opens the helper page once the helper answers.
+          for i in $(seq 1 30); do [ -f "$RUNNER_TEMP/opened.txt" ] && break; sleep 1; done
+          echo; cat "$RUNNER_TEMP/opened.txt"
+          ls ~/.local/opt/qortal-video-bridge ~/.local/share/applications
+      - name: Wait for the video tools
+        run: |
+          for i in $(seq 1 300); do
+            if curl -sf http://127.0.0.1:3001/health | grep -q '"ok":true'; then
+              curl -s http://127.0.0.1:3001/setup/status; exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Uninstall
+        run: |
+          ~/.local/opt/qortal-video-bridge/uninstall.sh
+          sleep 2
+          ! curl -sf http://127.0.0.1:3001/health
+          test ! -e ~/.local/opt/qortal-video-bridge
+
+  test-windows:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helper-packages
+      - name: Install silently
+        shell: pwsh
+        run: |
+          # Wait for the installer only: the helper it starts keeps running.
+          $setup = Start-Process -PassThru -FilePath .\QortalVideoBridge-Setup.exe -ArgumentList '/S'
+          $setup.WaitForExit()
+          if ($setup.ExitCode -ne 0) { throw "Setup exited with $($setup.ExitCode)" }
+          $dir = "$env:LOCALAPPDATA\Programs\QortalVideoBridge"
+          Get-ChildItem $dir
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name QortalVideoBridge
+      - name: The helper runs without a window
+        shell: pwsh
+        run: |
+          for ($i = 0; $i -lt 60; $i++) {
+            try { $h = Invoke-RestMethod http://127.0.0.1:3001/health; break } catch { Start-Sleep 1 }
+          }
+          $h | ConvertTo-Json -Depth 4
+          $p = Get-Process qvb-node
+          $p | Format-List Id, Path, MainWindowHandle
+          if ($p.MainWindowHandle -ne 0) { throw 'The helper shows a window.' }
+      - name: Wait for the video tools
+        shell: pwsh
+        run: |
+          for ($i = 0; $i -lt 300; $i++) {
+            $h = Invoke-RestMethod http://127.0.0.1:3001/health
+            if ($h.ok) { Invoke-RestMethod http://127.0.0.1:3001/setup/status | ConvertTo-Json -Depth 4; exit 0 }
+            Start-Sleep 2
+          }
+          Get-Content "$env:LOCALAPPDATA\QortalVideoBridge\helper.log"
+          exit 1
+      # Video sites often block GitHub's machines (YouTube asks for a sign-in,
+      # Rumble answers 403), so a failure here does not fail the run.
+      - name: Prepare one video
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $body = @{ url = $env:VIDEO_URL; name = 'ci'; address = 'Qci'; publicKey = 'pk' } | ConvertTo-Json
+          $job = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $body http://127.0.0.1:3001/jobs
+          for ($i = 0; $i -lt 300; $i++) {
+            $s = Invoke-RestMethod "http://127.0.0.1:3001/jobs/$($job.jobId)"
+            if ($s.phase -eq 'ready') { $s | ConvertTo-Json -Depth 3 | Select-Object -First 40; exit 0 }
+            if ($s.phase -in 'error', 'cancelled') { $s | ConvertTo-Json -Depth 3; exit 1 }
+            Start-Sleep 2
+          }
+          exit 1
+      - name: Show the log
+        if: always()
+        shell: pwsh
+        run: Get-Content "$env:LOCALAPPDATA\QortalVideoBridge\helper.log" -ErrorAction SilentlyContinue
+      - name: Uninstall silently
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\QortalVideoBridge"
+          (Start-Process -PassThru -FilePath "$dir\Uninstall.exe" -ArgumentList '/S').WaitForExit()
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
+          if (Test-Path $dir) { Get-ChildItem $dir; throw 'Files were left behind.' }
+          if (Get-Process qvb-node -ErrorAction SilentlyContinue) { throw 'The helper still runs.' }
+          if (Test-Path "$env:LOCALAPPDATA\QortalVideoBridge") { throw 'Downloaded tools were left behind.' }

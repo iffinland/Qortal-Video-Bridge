@@ -1,0 +1,6 @@
+#!/bin/sh
+# Qortal-Video-Bridge.AppImage: installs (or updates) the helper for this
+# user, starts it at every login and opens its page. Running it again
+# updates the installed helper.
+HERE=$(dirname "$(readlink -f "$0")")
+exec sh "$HERE/app/install.sh"

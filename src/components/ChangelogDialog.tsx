@@ -77,7 +77,11 @@ const renderInlineMarkdown = (text: string) => {
       );
     }
 
-    return <Box key={index} component="span">{part.value}</Box>;
+    return (
+      <Box key={index} component="span">
+        {part.value}
+      </Box>
+    );
   });
 };
 
@@ -92,10 +96,16 @@ const renderChangelogContent = (content: string) => {
     }
 
     output.push(
-      <Box key={`bullets-${output.length}`} component="ul" sx={{ my: 0, pl: 3 }}>
+      <Box
+        key={`bullets-${output.length}`}
+        component="ul"
+        sx={{ my: 0, pl: 3 }}
+      >
         {bulletItems.map((item, index) => (
           <li key={index}>
-            <Typography component="span">{renderInlineMarkdown(item)}</Typography>
+            <Typography component="span">
+              {renderInlineMarkdown(item)}
+            </Typography>
           </li>
         ))}
       </Box>
@@ -117,7 +127,11 @@ const renderChangelogContent = (content: string) => {
     }
 
     output.push(
-      <Typography key={`line-${output.length}`} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+      <Typography
+        key={`line-${output.length}`}
+        variant="body2"
+        sx={{ whiteSpace: 'pre-wrap' }}
+      >
         {renderInlineMarkdown(line)}
       </Typography>
     );
@@ -167,7 +181,8 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
   const sortedEntries = useMemo(
     () =>
       [...document.entries].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       ),
     [document.entries]
   );
@@ -177,10 +192,11 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
     setError(null);
 
     try {
-      const nextOwnerName = ((await qortalRequest({
-        action: 'GET_PRIMARY_NAME',
-        address: PROJECT_OWNER_ADDRESS,
-      })) as string | null) || null;
+      const nextOwnerName =
+        ((await qortalRequest({
+          action: 'GET_PRIMARY_NAME',
+          address: PROJECT_OWNER_ADDRESS,
+        })) as string | null) || null;
 
       setOwnerName(nextOwnerName);
 
@@ -258,7 +274,9 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
       setInfoMessage('Changelog entry published.');
     } catch (caughtError) {
       setError(
-        caughtError instanceof Error ? caughtError.message : 'Could not publish changelog.'
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Could not publish changelog.'
       );
     } finally {
       setIsSaving(false);
@@ -305,21 +323,36 @@ export const ChangelogDialog = ({ onClose, open }: ChangelogDialogProps) => {
                 <Stack direction="row" spacing={1}>
                   <IconButton
                     onClick={() =>
-                      updateSelection(textareaRef.current, draft, setDraft, (value) => `**${value}**`)
+                      updateSelection(
+                        textareaRef.current,
+                        draft,
+                        setDraft,
+                        (value) => `**${value}**`
+                      )
                     }
                   >
                     <FormatBoldRoundedIcon />
                   </IconButton>
                   <IconButton
                     onClick={() =>
-                      updateSelection(textareaRef.current, draft, setDraft, (value) => `*${value}*`)
+                      updateSelection(
+                        textareaRef.current,
+                        draft,
+                        setDraft,
+                        (value) => `*${value}*`
+                      )
                     }
                   >
                     <FormatItalicRoundedIcon />
                   </IconButton>
                   <IconButton
                     onClick={() =>
-                      updateSelection(textareaRef.current, draft, setDraft, (value) => `- ${value}`)
+                      updateSelection(
+                        textareaRef.current,
+                        draft,
+                        setDraft,
+                        (value) => `- ${value}`
+                      )
                     }
                   >
                     <FormatListBulletedRoundedIcon />

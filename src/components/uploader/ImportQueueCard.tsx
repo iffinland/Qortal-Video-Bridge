@@ -104,7 +104,7 @@ export const ImportQueueCard = ({
 
           {items.length === 0 ? (
             <Typography color="text.secondary">
-              Add YouTube links above to build an import queue.
+              Add video links above to build an import queue.
             </Typography>
           ) : (
             <Stack spacing={1.25}>
@@ -164,7 +164,7 @@ export const ImportQueueCard = ({
                       >
                         <Chip
                           size="small"
-                          label={`Source: ${item.sourceQualityMode}`}
+                          label={`Format: ${item.encoder === 'av1' ? 'AV1' : 'H.264'}`}
                         />
                         <Chip
                           size="small"

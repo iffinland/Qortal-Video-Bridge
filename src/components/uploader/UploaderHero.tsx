@@ -3,8 +3,10 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   CircularProgress,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
@@ -12,16 +14,15 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { QTUBE_CATEGORIES } from '../../utils/qtube';
 import type {
-  VideoSourceQualityMode,
-  VideoSourceQualityModeOption,
+  QtubeCategoryChoice,
+  VideoEncoder,
+  VideoEncoderOption,
   VideoTranscodePreset,
   VideoTranscodePresetOption,
 } from '../../types/video';
-import {
-  SOURCE_QUALITY_MODE_OPTIONS,
-  TRANSCODE_PRESET_OPTIONS,
-} from './constants';
+import { ENCODER_OPTIONS, TRANSCODE_PRESET_OPTIONS } from './constants';
 
 const uploaderHeroCardSx = {
   borderRadius: 5,
@@ -48,12 +49,16 @@ interface UploaderHeroProps {
   isBusy: boolean;
   onProcessVideo: () => void;
   presetSummary: VideoTranscodePresetOption;
+  qtube: boolean;
+  qtubeCategory: QtubeCategoryChoice;
   queueFull: boolean;
-  setSourceQualityMode: (mode: VideoSourceQualityMode) => void;
+  setQtube: (value: boolean) => void;
+  setQtubeCategory: (value: QtubeCategoryChoice) => void;
+  setEncoder: (mode: VideoEncoder) => void;
   setTranscodePreset: (preset: VideoTranscodePreset) => void;
   setUrl: (value: string) => void;
-  sourceQualityMode: VideoSourceQualityMode;
-  sourceQualitySummary: VideoSourceQualityModeOption;
+  encoder: VideoEncoder;
+  encoderSummary: VideoEncoderOption;
   transcodePreset: VideoTranscodePreset;
   url: string;
 }
@@ -65,12 +70,16 @@ export const UploaderHero = ({
   isBusy,
   onProcessVideo,
   presetSummary,
+  qtube,
+  qtubeCategory,
   queueFull,
-  setSourceQualityMode,
+  setQtube,
+  setQtubeCategory,
+  setEncoder,
   setTranscodePreset,
   setUrl,
-  sourceQualityMode,
-  sourceQualitySummary,
+  encoder,
+  encoderSummary,
   transcodePreset,
   url,
 }: UploaderHeroProps) => (
@@ -84,9 +93,9 @@ export const UploaderHero = ({
         <Typography variant="h3">Qortal Video Bridge</Typography>
 
         <Typography variant="body1" sx={{ maxWidth: 760, opacity: 0.88 }}>
-          Import YouTube videos to QDN from your own NODE. Paste a source URL,
-          let your local helper transcode it to AV1 and Opus, then approve the
-          Qortal publish flow.
+          Import videos to QDN from your own NODE. Paste links from YouTube,
+          Rumble, Odysee, BitChute, PeerTube and many other sites, let your
+          local helper prepare them, then approve the Qortal publish flow.
         </Typography>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
@@ -96,8 +105,8 @@ export const UploaderHero = ({
             minRows={2}
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            label="YouTube URLs"
-            placeholder={`https://www.youtube.com/watch?v=...\nhttps://youtu.be/...`}
+            label="Video links"
+            placeholder={`https://www.youtube.com/watch?v=...\nhttps://odysee.com/...\nhttps://www.bitchute.com/video/...`}
             variant="filled"
             InputProps={{ disableUnderline: true }}
             sx={{
@@ -140,20 +149,16 @@ export const UploaderHero = ({
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <FormControl fullWidth>
-            <InputLabel id="source-quality-mode-label">
-              Source quality
-            </InputLabel>
+            <InputLabel id="encoder-label">Video format</InputLabel>
             <Select
-              labelId="source-quality-mode-label"
-              value={sourceQualityMode}
-              label="Source quality"
+              labelId="encoder-label"
+              value={encoder}
+              label="Video format"
               onChange={(event) =>
-                setSourceQualityMode(
-                  event.target.value as VideoSourceQualityMode
-                )
+                setEncoder(event.target.value as VideoEncoder)
               }
             >
-              {SOURCE_QUALITY_MODE_OPTIONS.map((option) => (
+              {ENCODER_OPTIONS.map((option) => (
                 <MenuItem key={option.key} value={option.key}>
                   {option.label}
                 </MenuItem>
@@ -197,10 +202,10 @@ export const UploaderHero = ({
             }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {sourceQualitySummary.label}
+              {encoderSummary.label}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {sourceQualitySummary.description}
+              {encoderSummary.description}
             </Typography>
           </Stack>
 
@@ -221,6 +226,58 @@ export const UploaderHero = ({
               {presetSummary.description}
             </Typography>
           </Stack>
+        </Stack>
+
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          alignItems={{ md: 'center' }}
+          sx={{
+            px: 2,
+            py: 1.5,
+            borderRadius: 3,
+            backgroundColor: 'var(--vb-surface-soft)',
+          }}
+        >
+          <Stack sx={{ flex: 1 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={qtube}
+                  onChange={(event) => setQtube(event.target.checked)}
+                />
+              }
+              label="Also show it on Q-Tube right away"
+            />
+            <Typography variant="body2" color="text.secondary">
+              The video is uploaded once and appears both here and in Q-Tube,
+              with its title, description, cover and preview frames. This adds
+              one more QDN entry, so the publish fee is a little higher.
+            </Typography>
+          </Stack>
+
+          <FormControl sx={{ minWidth: 240 }} disabled={!qtube}>
+            <InputLabel id="qtube-category-label">Q-Tube category</InputLabel>
+            <Select
+              labelId="qtube-category-label"
+              value={String(qtubeCategory)}
+              label="Q-Tube category"
+              onChange={(event) =>
+                setQtubeCategory(
+                  event.target.value === 'auto'
+                    ? 'auto'
+                    : Number(event.target.value)
+                )
+              }
+            >
+              <MenuItem value="auto">Automatic (from the source site)</MenuItem>
+              {QTUBE_CATEGORIES.map((category) => (
+                <MenuItem key={category.id} value={String(category.id)}>
+                  {category.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         </Stack>
       </Stack>
     </CardContent>

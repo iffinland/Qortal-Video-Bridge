@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { formatDuration, useResourceStatus } from 'qapp-core';
 import { lazy, Suspense, useState } from 'react';
+import { PLATFORM_LABELS } from '../types/sources';
 import type { VideoMetadata } from '../types/video';
 import {
   buildChatLink,
@@ -158,7 +159,8 @@ export const VideoCard = ({
           height: '100%',
           borderRadius: 4,
           overflow: 'hidden',
-          background: 'linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
+          background:
+            'linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           borderColor: 'var(--vb-border)',
           boxShadow: 'var(--vb-card-glow)',
           position: 'relative',
@@ -238,7 +240,18 @@ export const VideoCard = ({
               {video.originalPublishDate ? (
                 <Chip
                   size="small"
-                  label={`YouTube: ${formatVideoDate(video.originalPublishDate)}`}
+                  label={`${PLATFORM_LABELS[video.sourcePlatform ?? 'youtube'] ?? 'Source'}: ${formatVideoDate(video.originalPublishDate)}`}
+                />
+              ) : null}
+              {video.qtube ? (
+                <Chip
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  clickable
+                  component="a"
+                  href={`qortal://APP/Q-Tube/video/${encodeURIComponent(video.publisher.name)}/${encodeURIComponent(video.qtube.metadataIdentifier)}`}
+                  label="Also on Q-Tube"
                 />
               ) : null}
             </Stack>

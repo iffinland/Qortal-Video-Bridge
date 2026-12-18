@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
+import { helperSetupState } from '../utils/helperSetup';
 import { getHelperUrl } from '../config/helper';
 import type {
   HelperCleanupResponse,
@@ -9,7 +10,10 @@ import type {
 const HELPER_URL = getHelperUrl();
 const helperHealthUrl = `${HELPER_URL}/health`;
 
-const normalizeHelperMonitorError = (caughtError: unknown, fallbackMessage: string) => {
+const normalizeHelperMonitorError = (
+  caughtError: unknown,
+  fallbackMessage: string
+) => {
   if (axios.isAxiosError(caughtError)) {
     if (caughtError.code === 'ECONNABORTED') {
       return 'The helper health request timed out.';
@@ -19,7 +23,11 @@ const normalizeHelperMonitorError = (caughtError: unknown, fallbackMessage: stri
       return `Could not reach the local helper at ${helperHealthUrl}. Make sure the helper is running on this computer.`;
     }
 
-    return caughtError.response?.data?.message || caughtError.message || fallbackMessage;
+    return (
+      caughtError.response?.data?.message ||
+      caughtError.message ||
+      fallbackMessage
+    );
   }
 
   return fallbackMessage;
@@ -37,10 +45,18 @@ export const useHelperMonitor = () => {
     setError(null);
 
     try {
-      const response = await axios.get<HelperHealthResponse>(`${HELPER_URL}/health`);
+      const response = await axios.get<HelperHealthResponse>(
+        `${HELPER_URL}/health`
+      );
       setHealth(response.data);
     } catch (caughtError) {
-      setError(normalizeHelperMonitorError(caughtError, 'Unable to load helper health.'));
+      setHealth(null);
+      setError(
+        normalizeHelperMonitorError(
+          caughtError,
+          'Unable to load helper health.'
+        )
+      );
     } finally {
       setIsLoadingHealth(false);
     }
@@ -51,7 +67,9 @@ export const useHelperMonitor = () => {
     setActionError(null);
 
     try {
-      const response = await axios.post<HelperCleanupResponse>(`${HELPER_URL}/cleanup`);
+      const response = await axios.post<HelperCleanupResponse>(
+        `${HELPER_URL}/cleanup`
+      );
       await loadHealth();
       return response.data;
     } catch (caughtError) {
@@ -68,13 +86,19 @@ export const useHelperMonitor = () => {
 
   useEffect(() => {
     void loadHealth();
-
-    const interval = window.setInterval(() => {
-      void loadHealth();
-    }, 30000);
-
-    return () => window.clearInterval(interval);
   }, [loadHealth]);
+
+  // Check often while the helper is being installed or set up.
+  const settled = helperSetupState(health) === 'ready';
+  useEffect(() => {
+    const interval = window.setInterval(
+      () => {
+        void loadHealth();
+      },
+      settled ? 30000 : 5000
+    );
+    return () => window.clearInterval(interval);
+  }, [loadHealth, settled]);
 
   return {
     actionError,

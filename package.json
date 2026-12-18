@@ -1,12 +1,16 @@
 {
   "name": "qortal-video-bridge",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "backup": "bash scripts/backup-workspace.sh",
     "build": "tsc -b && vite build",
     "build:server": "tsc -p tsconfig.server.json",
+    "build:helper": "node scripts/build-helper.mjs",
+    "package:linux": "bash scripts/package-linux.sh",
+    "package:appimage": "bash scripts/package-appimage.sh",
+    "package:windows": "bash scripts/package-windows.sh",
     "dev": "vite",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
@@ -15,7 +19,9 @@
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
     "restore": "bash scripts/restore-workspace.sh",
-    "server": "tsx server/index.ts"
+    "server": "tsx server/index.ts",
+    "test": "vitest run",
+    "typecheck:server": "tsc -p tsconfig.server.json"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -31,8 +37,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-i18next": "^15.5.1",
-    "react-router-dom": "^7.3.0",
-    "youtube-dl-exec": "^3.0.24"
+    "react-router-dom": "^7.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
@@ -43,20 +48,20 @@
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.21.0",
-    "globals": "^15.15.0",
     "eslint-config-prettier": "^10.1.5",
     "eslint-plugin-prettier": "^5.4.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^15.15.0",
     "prettier": "^3.5.3",
     "tsx": "^4.19.3",
     "typescript": "~5.7.2",
     "typescript-eslint": "^8.24.1",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^3.2.7"
   },
   "allowScripts": {
     "esbuild@0.25.0": true,
-    "esbuild@0.27.4": true,
-    "youtube-dl-exec@3.1.4": true
+    "esbuild@0.27.4": true
   }
 }

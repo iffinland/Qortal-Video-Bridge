@@ -1,0 +1,28 @@
+#!/bin/sh
+# Qortal Video Bridge: makes sure the helper runs, then opens its page.
+APP_DIR=$(dirname "$(readlink -f "$0")")
+NODE="$APP_DIR/node"
+VERSION=$(cat "$APP_DIR/VERSION" 2>/dev/null)
+
+running_version() {
+  "$NODE" -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/health', { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).then((h) => console.log(h.helperVersion || ''), () => process.exit(1))" 2>/dev/null
+}
+
+if command -v systemctl >/dev/null 2>&1 &&
+  systemctl --user cat qortal-video-bridge.service >/dev/null 2>&1; then
+  current=$(running_version)
+  if [ -n "$current" ] && [ "$current" != "$VERSION" ]; then
+    # An update was installed while the old helper kept running.
+    systemctl --user restart qortal-video-bridge.service >/dev/null 2>&1
+  else
+    systemctl --user enable --now qortal-video-bridge.service >/dev/null 2>&1
+  fi
+  i=0
+  while [ $i -lt 20 ] && [ "$(running_version)" != "$VERSION" ]; do
+    sleep 0.5
+    i=$((i + 1))
+  done
+fi
+
+# Opens the page; starts the helper here only when no service runs it.
+exec "$NODE" "$APP_DIR/qvb-helper.mjs" --open-setup

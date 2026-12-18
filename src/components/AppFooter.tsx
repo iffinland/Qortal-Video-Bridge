@@ -45,13 +45,21 @@ export const AppFooter = () => {
               </Typography>
 
               <Stack direction="row" spacing={1} alignItems="center">
-                <Button component="a" href={PROJECT_DISCUSSIONS_PATH} variant="text">
+                <Button
+                  component="a"
+                  href={PROJECT_DISCUSSIONS_PATH}
+                  variant="text"
+                >
                   Project Discussions
                 </Button>
                 <Typography variant="body2" color="text.secondary">
                   App v. 1.1
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ opacity: 0.5 }}>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ opacity: 0.5 }}
+                >
                   |
                 </Typography>
                 <Button variant="text" onClick={() => setChangelogOpen(true)}>
@@ -77,7 +85,10 @@ export const AppFooter = () => {
 
       <Suspense fallback={null}>
         {changelogOpen ? (
-          <ChangelogDialog open={changelogOpen} onClose={() => setChangelogOpen(false)} />
+          <ChangelogDialog
+            open={changelogOpen}
+            onClose={() => setChangelogOpen(false)}
+          />
         ) : null}
         {supportOpen ? (
           <SupportProjectDialog
