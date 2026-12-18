@@ -51,21 +51,11 @@ the creator must write the browser name they actually use, for example:
 - `YT_DLP_COOKIES_FROM_BROWSER=chrome`
 - `YT_DLP_COOKIES_FROM_BROWSER=chromium`
 
-## Current Recommended Tester Mode
+## Video format
 
-Use these defaults when sharing the tool for broad testing:
+The q-app offers two formats:
 
-- `TRANSCODE_PROFILE=workflow-test`
-- `DEFAULT_TRANSCODE_PRESET=balanced`
+- Fast (H.264, recommended): the default. Most YouTube videos need no conversion at all.
+- Smaller files (AV1, slow): smaller files on QDN, but converting takes much longer.
 
-This keeps setup lighter and makes the complete publishing flow easier to validate on mixed hardware.
-
-## Final Encoding Note
-
-The long-term Qortal-oriented target remains:
-
-- video codec: AV1
-- audio codec: Opus
-- container: MP4
-
-But the current tester path should prioritize stability and successful end-to-end validation first.
+`DEFAULT_ENCODER=h264` and `DEFAULT_TRANSCODE_PRESET=balanced` in `server/.env` set the defaults.

@@ -88,40 +88,64 @@ The main settings in `server/.env` are:
 
 ```bash
 PORT=3001
+HOST=127.0.0.1
 FFMPEG_BIN=ffmpeg
+FFPROBE_BIN=
 YT_DLP_BIN=
 ALLOWED_ORIGINS=
 YT_DLP_COOKIES_FILE=
 YT_DLP_COOKIES_FROM_BROWSER=
 YT_DLP_JS_RUNTIMES=node
 YT_DLP_REMOTE_COMPONENTS=
-TRANSCODE_PROFILE=workflow-test
+DEFAULT_ENCODER=h264
 DEFAULT_TRANSCODE_PRESET=balanced
+MAX_ACTIVE_DOWNLOADS=2
 MAX_ACTIVE_JOBS=1
-MAX_QUEUED_JOBS=2
 MAX_PREPARED_DOWNLOADS=6
 MAX_VIDEO_DURATION_SECONDS=7200
 DOWNLOAD_TTL_MS=1800000
 ```
 
+- `HOST` stays `127.0.0.1` so only this computer can use the helper.
+- `MAX_ACTIVE_DOWNLOADS` is how many videos download at once; `MAX_ACTIVE_JOBS` is how many are
+  converted at once. The next queued video downloads while the current one is converted or
+  published.
+- `MAX_PREPARED_DOWNLOADS` limits how many videos the helper holds on disk, finished or in work.
+
 Use `YT_DLP_COOKIES_FILE` or `YT_DLP_COOKIES_FROM_BROWSER` when YouTube requires authentication.
 
-## Encoding profiles
+## How a video is prepared
 
-The output codecs depend on `TRANSCODE_PROFILE`:
+1. yt-dlp downloads a source no larger than the chosen quality, preferring the codecs QVB
+   publishes, and writes the video details in the same run.
+2. ffprobe checks the file. When the streams already fit, they are copied into a fast-start MP4
+   without re-encoding, which takes about a second. When only the audio is wrong, only the audio is
+   converted. Otherwise the video is converted.
+3. The finished MP4 is handed to the q-app for QDN publishing. Files larger than the 2 GB QDN limit
+   are converted at a lower bitrate so they fit.
 
-- `workflow-test` is the current default. It produces H.264 video and AAC audio in MP4 for broad
-  playback compatibility and faster testing.
-- `qortal-final` produces AV1 video with Opus audio in MP4. It is slower and uses `libsvtav1` and
-  `libopus` from ffmpeg.
+Video formats (chosen in the q-app; `DEFAULT_ENCODER` sets the default):
 
-Available quality presets are:
+- `h264` (default, "Fast"): H.264 video and AAC audio. Plays everywhere, and most YouTube videos
+  need no conversion at all.
+- `av1` ("Smaller files"): AV1 video and Opus audio with `libsvtav1` and `libopus`. Converting is
+  much slower than the video's own length on most computers.
 
-- `Small`: up to 960x540, lowest storage usage for long imports.
-- `Balanced`: up to 1280x720, recommended default.
-- `High Quality`: up to 1920x1080, larger output for premium releases.
+Quality presets set the largest frame size (the shorter side of the frame, so portrait videos work
+too). Smaller sources are never upscaled.
 
-All presets use `scaleDownOnly`, so smaller source videos are not upscaled.
+- `Small`: up to 540p, lowest storage usage for long imports.
+- `Balanced`: up to 720p, recommended default.
+- `High Quality`: up to 1080p, larger output for premium releases.
+
+## Helper API
+
+- `GET /health`: tools found, limits, `apiVersion` (2).
+- `POST /jobs`: start preparing a video; returns `{ jobId }`.
+- `GET /jobs/:jobId`: phase (`queued`, `downloading`, `processing`, `ready`, `error`,
+  `cancelled`), progress 0..1 and, when ready, the result.
+- `DELETE /jobs/:jobId`: cancel a job.
+- `POST /download`: API version 1, kept for older q-app builds; returns when the video is ready.
 
 ## Connecting Qortal Hub to a remote node
 
