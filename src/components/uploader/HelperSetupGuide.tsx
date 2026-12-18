@@ -70,7 +70,7 @@ const openFileHelp: Record<'windows' | 'debian' | 'linux', string> = {
   debian:
     'Open the downloaded .deb file. Your software installer opens: click Install and enter your password. (Or in a terminal: sudo apt install ./qortal-video-bridge_amd64.deb)',
   linux:
-    'Unpack the downloaded file, open a terminal in the new folder and run ./install.sh. No administrator password is needed.',
+    'Allow the downloaded .AppImage file to run (right-click, Properties, Permissions, "Allow executing file as program"), then double-click it. It installs the helper for you only; no administrator password is needed.',
 };
 
 const ToolProgress = ({

@@ -9,6 +9,7 @@
     "build:server": "tsc -p tsconfig.server.json",
     "build:helper": "node scripts/build-helper.mjs",
     "package:linux": "bash scripts/package-linux.sh",
+    "package:appimage": "bash scripts/package-appimage.sh",
     "package:windows": "bash scripts/package-windows.sh",
     "dev": "vite",
     "format:check": "prettier --check .",

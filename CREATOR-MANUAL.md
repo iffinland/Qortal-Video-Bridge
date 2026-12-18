@@ -13,6 +13,8 @@ that downloads and prepares the videos.
    - Windows: click Install. If Windows says "Windows protected your PC", click "More info",
      then "Run anyway".
    - Ubuntu, Debian, Linux Mint: your software installer opens; click Install.
+   - Other Linux: allow the `.AppImage` file to run as a program (right-click, Properties,
+     Permissions), then double-click it.
 4. The helper page opens in your browser. Wait until every step has a check mark (the helper
    downloads its video tools; this takes a few minutes once).
 5. Go back to Qortal Hub. The app finds the helper by itself.

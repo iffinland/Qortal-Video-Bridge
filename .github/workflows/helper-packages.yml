@@ -9,6 +9,7 @@ on:
         description: Video link for the test job
         default: https://www.youtube.com/watch?v=SkVqJ1SGeL0
   push:
+    branches: [next-release]
     tags: ['v*']
 
 permissions:
@@ -31,7 +32,12 @@ jobs:
       - run: npx tsc -b && npx tsc -p tsconfig.server.json --noEmit
       - run: npm test
       - run: bash scripts/package-linux.sh
+      - run: bash scripts/package-appimage.sh
       - run: bash scripts/package-windows.sh
+      - name: Q-app zip for QDN (APP/Qortal-Video-Bridge)
+        run: |
+          npx vite build
+          (cd dist && zip -qr "../release/output/qortal-video-bridge-qapp.zip" .)
       - run: cd release/output && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -88,6 +94,40 @@ jobs:
           pkill -f /opt/qortal-video-bridge/qvb-helper.mjs || true
           sudo apt-get remove -y qortal-video-bridge
           test ! -e /opt/qortal-video-bridge/qvb-helper.mjs
+
+  test-appimage:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helper-packages
+      - name: Run the AppImage like a double-click
+        run: |
+          sudo apt-get install -y ffmpeg
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "$@" > %s/opened.txt\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x Qortal-Video-Bridge-x86_64.AppImage
+          PATH="$RUNNER_TEMP/bin:$PATH" APPIMAGE_EXTRACT_AND_RUN=1 ./Qortal-Video-Bridge-x86_64.AppImage
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3001/health && break; sleep 1; done
+          echo; cat "$RUNNER_TEMP/opened.txt"
+          ls ~/.local/opt/qortal-video-bridge ~/.local/share/applications
+      - name: Wait for the video tools
+        run: |
+          for i in $(seq 1 300); do
+            if curl -sf http://127.0.0.1:3001/health | grep -q '"ok":true'; then
+              curl -s http://127.0.0.1:3001/setup/status; exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Uninstall
+        run: |
+          ~/.local/opt/qortal-video-bridge/uninstall.sh
+          sleep 2
+          ! curl -sf http://127.0.0.1:3001/health
+          test ! -e ~/.local/opt/qortal-video-bridge
 
   test-windows:
     needs: build

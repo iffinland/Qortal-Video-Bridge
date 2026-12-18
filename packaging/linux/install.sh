@@ -39,4 +39,6 @@ else
 fi
 
 echo "Done. Opening the helper page..."
-nohup "$APP_DIR/qortal-video-bridge" >/dev/null 2>&1 &
+# Detached, so the helper keeps running after an AppImage closes.
+nohup setsid "$APP_DIR/qortal-video-bridge" >/dev/null 2>&1 &
+sleep 1

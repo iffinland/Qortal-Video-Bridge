@@ -29,7 +29,9 @@ Creators install the helper once; it then starts by itself at every login.
    [latest release](https://github.com/iffinland/Qortal-Video-Bridge/releases/latest):
    - Windows: `QortalVideoBridge-Setup.exe`
    - Ubuntu, Debian, Linux Mint: `qortal-video-bridge_amd64.deb`
-   - Other Linux: `qortal-video-bridge-linux-x64.tar.gz` (unpack it and run `./install.sh`)
+   - Other Linux: `Qortal-Video-Bridge-x86_64.AppImage` (allow it to run as a program, then
+     double-click it), or `qortal-video-bridge-linux-x64.tar.gz` (unpack it and run
+     `./install.sh`)
 2. Open the downloaded file and install it. Windows may say "Windows protected your PC" because
    the installer is not signed with a paid certificate yet: click "More info", then "Run anyway".
 3. The helper page opens in your browser at `http://127.0.0.1:3001`. The helper downloads yt-dlp
@@ -49,8 +51,10 @@ What the installers do:
 - `.deb`: installs to `/opt/qortal-video-bridge`, depends on the system `ffmpeg`, and starts the
   helper as a systemd user service at every login. Remove it with `sudo apt remove
 qortal-video-bridge`.
-- `.tar.gz`: installs to `~/.local/opt/qortal-video-bridge` with a systemd user service, or a
-  desktop autostart entry when there is no systemd. `uninstall.sh` removes it.
+- AppImage and `.tar.gz`: install to `~/.local/opt/qortal-video-bridge` for the current user
+  (no administrator needed), with a systemd user service, or a desktop autostart entry when there
+  is no systemd. The AppImage is only the installer: running it again installs a newer version.
+  `~/.local/opt/qortal-video-bridge/uninstall.sh` removes it.
 
 The helper keeps its downloaded tools, settings and log in its data folder:
 `~/.local/share/qortal-video-bridge` on Linux, `%LOCALAPPDATA%\QortalVideoBridge` on Windows.
@@ -92,12 +96,15 @@ Build the installers (they land in `release/output/`):
 
 ```bash
 npm run package:linux     # .deb and .tar.gz; needs dpkg-deb, fakeroot, rsvg-convert
+npm run package:appimage  # after package:linux; downloads and runs a checked appimagetool
 npm run package:windows   # .exe; needs makensis (NSIS) and ImageMagick
 ```
 
 Both download the pinned Node.js runtime from nodejs.org and check it against `SHASUMS256.txt`.
-The "Helper packages" GitHub workflow builds them and tests them on clean Ubuntu and Windows
-machines.
+The "Helper packages" GitHub workflow builds them, together with the q-app zip for QDN, and
+tests them on clean Ubuntu and Windows machines: install, start, tool download, one video and
+uninstall. It runs for every push to `next-release` and for version tags; the files are under
+the run's "Artifacts".
 
 ## Helper configuration
 

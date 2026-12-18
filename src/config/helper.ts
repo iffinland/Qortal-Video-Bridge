@@ -27,7 +27,7 @@ export const HELPER_DOWNLOADS: Record<
     label: 'Ubuntu, Debian, Linux Mint',
     file: 'qortal-video-bridge_amd64.deb',
   },
-  linux: { label: 'Other Linux', file: 'qortal-video-bridge-linux-x64.tar.gz' },
+  linux: { label: 'Other Linux', file: 'Qortal-Video-Bridge-x86_64.AppImage' },
 };
 
 export const helperDownloadUrl = (file: string) =>
