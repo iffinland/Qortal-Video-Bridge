@@ -1,4 +1,11 @@
-import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Stack,
+  Typography,
+} from '@mui/material';
 import type { VideoMetadata } from '../../types/video';
 import { VideoCard } from '../VideoCard';
 
@@ -31,7 +38,10 @@ export const VideoLibraryCard = ({
           justifyContent="space-between"
         >
           <Typography variant="h5">Your video library</Typography>
-          <Stack spacing={0.5} alignItems={{ xs: 'flex-start', sm: 'flex-end' }}>
+          <Stack
+            spacing={0.5}
+            alignItems={{ xs: 'flex-start', sm: 'flex-end' }}
+          >
             <Button
               variant="contained"
               onClick={onAddVideo}
@@ -54,10 +64,13 @@ export const VideoLibraryCard = ({
             Authenticate with a Qortal name to load your videos.
           </Typography>
         ) : isLoadingLibrary ? (
-          <Typography color="text.secondary">Loading your published videos...</Typography>
+          <Typography color="text.secondary">
+            Loading your published videos...
+          </Typography>
         ) : videos.length === 0 ? (
           <Typography color="text.secondary">
-            No published videos found yet. Import YouTube, upload a local video file, or add an existing QDN / Q-Tube video.
+            No published videos found yet. Import YouTube, upload a local video
+            file, or add an existing QDN / Q-Tube video.
           </Typography>
         ) : (
           <Box

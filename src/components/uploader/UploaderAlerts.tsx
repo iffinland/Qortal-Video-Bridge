@@ -28,12 +28,18 @@ export const UploaderAlerts = ({
   <>
     {jobMessage ? <Alert severity="info">{jobMessage}</Alert> : null}
     {jobError ? <Alert severity="error">{jobError}</Alert> : null}
-    {duplicateWarning ? <Alert severity="warning">{duplicateWarning}</Alert> : null}
+    {duplicateWarning ? (
+      <Alert severity="warning">{duplicateWarning}</Alert>
+    ) : null}
     {libraryError ? <Alert severity="error">{libraryError}</Alert> : null}
     {helperError ? <Alert severity="warning">{helperError}</Alert> : null}
     {actionError ? <Alert severity="error">{actionError}</Alert> : null}
-    {helperSuccessMessage ? <Alert severity="success">{helperSuccessMessage}</Alert> : null}
-    {librarySuccessMessage ? <Alert severity="success">{librarySuccessMessage}</Alert> : null}
+    {helperSuccessMessage ? (
+      <Alert severity="success">{helperSuccessMessage}</Alert>
+    ) : null}
+    {librarySuccessMessage ? (
+      <Alert severity="success">{librarySuccessMessage}</Alert>
+    ) : null}
     {lastPublishedVideo ? (
       <Alert severity="success">
         Latest submitted video: <strong>{lastPublishedVideo.title}</strong>

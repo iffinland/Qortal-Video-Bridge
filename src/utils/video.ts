@@ -85,7 +85,10 @@ const buildUseEmbedLink = (
   }
 
   const query = Object.entries(params)
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .map(
+      ([key, value]) =>
+        `${encodeURIComponent(key)}=${encodeURIComponent(value)}`
+    )
     .join('&');
 
   return `qortal://use-embed/VIDEO?${query}`;

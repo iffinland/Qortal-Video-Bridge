@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { VideoMetadata } from '../types/video';
-import { deleteVideoResources, publishVideoMetadataResource } from '../utils/metadata';
+import {
+  deleteVideoResources,
+  publishVideoMetadataResource,
+} from '../utils/metadata';
 import { loadPublishedVideos } from '../utils/qdnVideoLibrary';
 
 interface UseVideoLibraryParams {
@@ -14,30 +17,43 @@ export const useVideoLibrary = ({
   pageSize,
   primaryName,
 }: UseVideoLibraryParams) => {
-  const [knownVideos, setKnownVideos] = useState<Record<string, VideoMetadata>>({});
+  const [knownVideos, setKnownVideos] = useState<Record<string, VideoMetadata>>(
+    {}
+  );
   const [deletingVideoId, setDeletingVideoId] = useState<string | null>(null);
   const [editingVideo, setEditingVideo] = useState<VideoMetadata | null>(null);
-  const [deletedVideoIds, setDeletedVideoIds] = useState<Record<string, true>>({});
+  const [deletedVideoIds, setDeletedVideoIds] = useState<Record<string, true>>(
+    {}
+  );
   const [isLibraryReady, setIsLibraryReady] = useState(false);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
-  const libraryVideos = useMemo(() => Object.values(knownVideos), [knownVideos]);
+  const libraryVideos = useMemo(
+    () => Object.values(knownVideos),
+    [knownVideos]
+  );
   const sortedVideos = useMemo(() => {
     return libraryVideos
       .filter((video) => !deletedVideoIds[video.identifier])
       .sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
   }, [deletedVideoIds, libraryVideos]);
   const paginatedVideos = useMemo(
     () =>
-      sortedVideos.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize),
+      sortedVideos.slice(
+        (page - 1) * pageSize,
+        (page - 1) * pageSize + pageSize
+      ),
     [page, pageSize, sortedVideos]
   );
   const totalPages =
-    sortedVideos.length > 0 ? Math.max(1, Math.ceil(sortedVideos.length / pageSize)) : 0;
+    sortedVideos.length > 0
+      ? Math.max(1, Math.ceil(sortedVideos.length / pageSize))
+      : 0;
   const currentPageCount = paginatedVideos.length;
 
   useEffect(() => {
@@ -152,7 +168,9 @@ export const useVideoLibrary = ({
         onActionMessage('Video deleted from your dashboard.');
       } catch (caughtError) {
         setLibraryError(
-          caughtError instanceof Error ? caughtError.message : 'Failed to delete video.'
+          caughtError instanceof Error
+            ? caughtError.message
+            : 'Failed to delete video.'
         );
       } finally {
         setDeletingVideoId(null);

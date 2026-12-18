@@ -9,7 +9,10 @@ import type {
 const HELPER_URL = getHelperUrl();
 const helperHealthUrl = `${HELPER_URL}/health`;
 
-const normalizeHelperMonitorError = (caughtError: unknown, fallbackMessage: string) => {
+const normalizeHelperMonitorError = (
+  caughtError: unknown,
+  fallbackMessage: string
+) => {
   if (axios.isAxiosError(caughtError)) {
     if (caughtError.code === 'ECONNABORTED') {
       return 'The helper health request timed out.';
@@ -19,7 +22,11 @@ const normalizeHelperMonitorError = (caughtError: unknown, fallbackMessage: stri
       return `Could not reach the local helper at ${helperHealthUrl}. Make sure the helper is running on this computer.`;
     }
 
-    return caughtError.response?.data?.message || caughtError.message || fallbackMessage;
+    return (
+      caughtError.response?.data?.message ||
+      caughtError.message ||
+      fallbackMessage
+    );
   }
 
   return fallbackMessage;
@@ -37,10 +44,17 @@ export const useHelperMonitor = () => {
     setError(null);
 
     try {
-      const response = await axios.get<HelperHealthResponse>(`${HELPER_URL}/health`);
+      const response = await axios.get<HelperHealthResponse>(
+        `${HELPER_URL}/health`
+      );
       setHealth(response.data);
     } catch (caughtError) {
-      setError(normalizeHelperMonitorError(caughtError, 'Unable to load helper health.'));
+      setError(
+        normalizeHelperMonitorError(
+          caughtError,
+          'Unable to load helper health.'
+        )
+      );
     } finally {
       setIsLoadingHealth(false);
     }
@@ -51,7 +65,9 @@ export const useHelperMonitor = () => {
     setActionError(null);
 
     try {
-      const response = await axios.post<HelperCleanupResponse>(`${HELPER_URL}/cleanup`);
+      const response = await axios.post<HelperCleanupResponse>(
+        `${HELPER_URL}/cleanup`
+      );
       await loadHealth();
       return response.data;
     } catch (caughtError) {

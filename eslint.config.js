@@ -12,7 +12,6 @@ export default tseslint.config(
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommended,
-      'plugin:prettier/recommended',
     ],
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

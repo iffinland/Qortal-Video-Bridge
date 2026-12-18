@@ -34,16 +34,24 @@ export const LocalHelperCard = ({
           <Typography variant="h5">Local helper</Typography>
           <Typography variant="body2" color="text.secondary">
             This q-app expects a helper on your own computer. Install `yt-dlp`
-            and `ffmpeg`, keep the helper running, then use this dashboard as the
-            creator UI.
+            and `ffmpeg`, keep the helper running, then use this dashboard as
+            the creator UI.
           </Typography>
         </Box>
 
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
           <Chip label={`Status: ${healthOk ? 'Ready' : 'Offline'}`} />
-          <Chip label={`Active jobs: ${health?.activeJobs ?? 0}`} color="primary" />
-          <Chip label={`Queued jobs: ${health?.queuedJobs ?? 0}`} color="secondary" />
-          <Chip label={`Prepared downloads: ${health?.preparedDownloads ?? 0}`} />
+          <Chip
+            label={`Active jobs: ${health?.activeJobs ?? 0}`}
+            color="primary"
+          />
+          <Chip
+            label={`Queued jobs: ${health?.queuedJobs ?? 0}`}
+            color="secondary"
+          />
+          <Chip
+            label={`Prepared downloads: ${health?.preparedDownloads ?? 0}`}
+          />
           <Chip
             label={`Duration limit: ${Math.floor((health?.maxVideoDurationSeconds ?? 0) / 60)} min`}
           />
@@ -59,7 +67,10 @@ export const LocalHelperCard = ({
             label={`ffmpeg: ${health?.dependencies.ffmpeg.available ? 'Found' : 'Missing'}`}
           />
           {health?.defaultPreset ? (
-            <Chip label={`Default preset: ${health.defaultPreset}`} variant="outlined" />
+            <Chip
+              label={`Default preset: ${health.defaultPreset}`}
+              variant="outlined"
+            />
           ) : null}
         </Stack>
 
@@ -74,14 +85,16 @@ export const LocalHelperCard = ({
             onClick={onCleanup}
             disabled={isRunningCleanup}
           >
-            {isRunningCleanup ? 'Running cleanup...' : 'Cleanup prepared downloads'}
+            {isRunningCleanup
+              ? 'Running cleanup...'
+              : 'Cleanup prepared downloads'}
           </Button>
         </Stack>
 
         {!healthOk ? (
           <Alert severity="warning">
-            Local publishing is disabled until the helper, `yt-dlp`, and `ffmpeg`
-            are all available on this computer.
+            Local publishing is disabled until the helper, `yt-dlp`, and
+            `ffmpeg` are all available on this computer.
           </Alert>
         ) : null}
       </Stack>

@@ -158,7 +158,8 @@ export const VideoCard = ({
           height: '100%',
           borderRadius: 4,
           overflow: 'hidden',
-          background: 'linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
+          background:
+            'linear-gradient(180deg, var(--vb-surface), var(--vb-surface-strong))',
           borderColor: 'var(--vb-border)',
           boxShadow: 'var(--vb-card-glow)',
           position: 'relative',

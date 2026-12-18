@@ -39,7 +39,8 @@ export const upsertLiveVideo = (video: VideoMetadata) => {
   const filtered = current.filter(
     (item) =>
       !(
-        item.identifier === video.identifier && item.publisher.name === video.publisher.name
+        item.identifier === video.identifier &&
+        item.publisher.name === video.publisher.name
       )
   );
 
@@ -47,7 +48,9 @@ export const upsertLiveVideo = (video: VideoMetadata) => {
   writeCache(filtered);
 };
 
-export const removeLiveVideo = (video: Pick<VideoMetadata, 'identifier' | 'publisher'>) => {
+export const removeLiveVideo = (
+  video: Pick<VideoMetadata, 'identifier' | 'publisher'>
+) => {
   const current = readCache();
   const filtered = current.filter(
     (item) =>

@@ -22,7 +22,8 @@ const normalizePublishText = (value: string, maxLength: number) => {
 export const publishVideoMetadataResource = async (video: VideoMetadata) => {
   const base64 = await objectToBase64(video);
   const safeTitle =
-    normalizePublishText(video.title, MAX_METADATA_TITLE_LENGTH) || video.identifier;
+    normalizePublishText(video.title, MAX_METADATA_TITLE_LENGTH) ||
+    video.identifier;
   const safeDescription =
     normalizePublishText(video.description, MAX_METADATA_DESCRIPTION_LENGTH) ||
     `Imported from ${video.sourceUrl}`;

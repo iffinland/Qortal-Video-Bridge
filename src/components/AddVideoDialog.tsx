@@ -50,7 +50,10 @@ export const AddVideoDialog = ({
   const [form, setForm] = useState<ManualVideoForm>(initialForm);
   const [error, setError] = useState<string | null>(null);
   const playlistOptions = useMemo(
-    () => Array.from(new Set(playlists.filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    () =>
+      Array.from(new Set(playlists.filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b)
+      ),
     [playlists]
   );
 
@@ -96,7 +99,9 @@ export const AddVideoDialog = ({
       onClose();
     } catch (caughtError) {
       setError(
-        caughtError instanceof Error ? caughtError.message : 'Failed to add video.'
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Failed to add video.'
       );
     }
   };
@@ -141,12 +146,17 @@ export const AddVideoDialog = ({
 
           <Typography variant="body2" color="text.secondary">
             Upload publishes a VIDEO resource and Bridge metadata. Q-Tube and
-            Bridge links add Bridge metadata and reuse an existing video resource.
+            Bridge links add Bridge metadata and reuse an existing video
+            resource.
           </Typography>
 
           {form.sourceType === 'upload' ? (
             <Stack spacing={0.75}>
-              <Button variant="outlined" component="label" disabled={isPublishing}>
+              <Button
+                variant="outlined"
+                component="label"
+                disabled={isPublishing}
+              >
                 {form.videoFile ? form.videoFile.name : 'Choose video file'}
                 <input
                   hidden
@@ -158,8 +168,8 @@ export const AddVideoDialog = ({
                 />
               </Button>
               <Typography variant="caption" color="text.secondary">
-                The file is published as-is. Use the YouTube import flow when you
-                need helper transcoding.
+                The file is published as-is. Use the YouTube import flow when
+                you need helper transcoding.
               </Typography>
             </Stack>
           ) : (
@@ -182,7 +192,11 @@ export const AddVideoDialog = ({
 
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
             <Stack spacing={0.75} sx={{ flex: 1 }}>
-              <Button variant="outlined" component="label" disabled={isPublishing}>
+              <Button
+                variant="outlined"
+                component="label"
+                disabled={isPublishing}
+              >
                 {form.thumbnailFile
                   ? form.thumbnailFile.name
                   : 'Choose thumbnail image'}
@@ -203,7 +217,9 @@ export const AddVideoDialog = ({
               label="Published date"
               type="date"
               value={form.publishedDate}
-              onChange={(event) => updateForm('publishedDate', event.target.value)}
+              onChange={(event) =>
+                updateForm('publishedDate', event.target.value)
+              }
               fullWidth
               InputLabelProps={{ shrink: true }}
             />
@@ -244,7 +260,9 @@ export const AddVideoDialog = ({
             <TextField
               label="New playlist"
               value={form.newPlaylist}
-              onChange={(event) => updateForm('newPlaylist', event.target.value)}
+              onChange={(event) =>
+                updateForm('newPlaylist', event.target.value)
+              }
               placeholder="Create a playlist"
               fullWidth
             />

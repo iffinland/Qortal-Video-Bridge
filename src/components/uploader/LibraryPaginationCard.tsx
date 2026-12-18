@@ -1,4 +1,10 @@
-import { Card, CardContent, Pagination, Stack, Typography } from '@mui/material';
+import {
+  Card,
+  CardContent,
+  Pagination,
+  Stack,
+  Typography,
+} from '@mui/material';
 
 interface LibraryPaginationCardProps {
   currentPageCount: number;

@@ -43,7 +43,11 @@ export const VideoPlayerModal = ({
     >
       <DialogContent sx={{ p: { xs: 2, md: 3 } }}>
         <Stack spacing={2}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between">
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+          >
             <Box>
               <Typography variant="h5">{video?.title}</Typography>
               {video?.channelName ? (
