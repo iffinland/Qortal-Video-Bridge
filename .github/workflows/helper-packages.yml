@@ -11,6 +11,8 @@ on:
   push:
     branches: [next-release]
     tags: ['v*']
+    # Documentation alone does not need new installers.
+    paths-ignore: ['**.md']
 
 permissions:
   contents: read
@@ -78,6 +80,8 @@ jobs:
         run: |
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://evil.example' http://127.0.0.1:3001/health)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:3001' http://127.0.0.1:3001/health)" = 421
+      # Video sites often block GitHub's machines (YouTube asks for a sign-in,
+      # Rumble answers 403), so a failure here does not fail the run.
       - name: Prepare one video
         continue-on-error: true
         run: |
@@ -170,6 +174,8 @@ jobs:
           }
           Get-Content "$env:LOCALAPPDATA\QortalVideoBridge\helper.log"
           exit 1
+      # Video sites often block GitHub's machines (YouTube asks for a sign-in,
+      # Rumble answers 403), so a failure here does not fail the run.
       - name: Prepare one video
         continue-on-error: true
         shell: pwsh
