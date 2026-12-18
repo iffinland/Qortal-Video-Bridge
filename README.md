@@ -104,7 +104,8 @@ Both download the pinned Node.js runtime from nodejs.org and check it against `S
 The "Helper packages" GitHub workflow builds them, together with the q-app zip for QDN, and
 tests them on clean Ubuntu and Windows machines: install, start, tool download, one video and
 uninstall. It runs for every push to `next-release` and for version tags; the files are under
-the run's "Artifacts".
+the run's "Artifacts". Each [GitHub release](https://github.com/iffinland/Qortal-Video-Bridge/releases)
+carries the same files with a `SHA256SUMS` list.
 
 ## Helper configuration
 

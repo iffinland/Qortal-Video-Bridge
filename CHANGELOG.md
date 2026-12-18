@@ -1,6 +1,6 @@
 # Changelog
 
-## Next release (in testing on `next-release`)
+## 1.2.0 (2026-12-18)
 
 ### Faster
 
@@ -31,3 +31,11 @@
   `http://127.0.0.1:3001`.
 - The app shows the install steps when it cannot find the helper.
 - Only Qortal Hub may use the helper; other nodes can be allowed on the helper page.
+
+### Fixes
+
+- Rumble imports work again: the helper uses the official yt-dlp build instead of a bundled copy
+  that the site refused.
+- A failed download is tried again twice, after a short wait.
+- QVB's own video entry stays under Qortal's 25 KiB limit for JSON, so a publish no longer ends
+  half done; when a publish fails, the queue says which part Qortal refused and why.
