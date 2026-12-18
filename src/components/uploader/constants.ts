@@ -10,7 +10,7 @@ export const ENCODER_OPTIONS: VideoEncoderOption[] = [
     key: 'h264',
     label: 'Fast (H.264, recommended)',
     description:
-      'Plays everywhere. Most YouTube videos need no conversion at all, so this is the fastest choice.',
+      'Plays everywhere. Most videos need no conversion at all, so this is the fastest choice.',
   },
   {
     key: 'av1',

@@ -351,7 +351,7 @@ export const useVideoPublish = () => {
     if (!trimmedUrl) {
       setJob({
         phase: 'error',
-        error: 'Please enter a YouTube URL.',
+        error: 'Please enter a video link.',
         message: null,
       });
       return null;
@@ -372,7 +372,7 @@ export const useVideoPublish = () => {
     setJob({
       phase: 'downloading',
       error: null,
-      message: 'Downloading from YouTube and preparing your video.',
+      message: 'Downloading and preparing your video.',
       progress: null,
     });
 

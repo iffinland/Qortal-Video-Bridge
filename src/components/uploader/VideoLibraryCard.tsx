@@ -69,8 +69,8 @@ export const VideoLibraryCard = ({
           </Typography>
         ) : videos.length === 0 ? (
           <Typography color="text.secondary">
-            No published videos found yet. Import YouTube, upload a local video
-            file, or add an existing QDN / Q-Tube video.
+            No published videos found yet. Import from a video site, upload a
+            local video file, or add an existing QDN / Q-Tube video.
           </Typography>
         ) : (
           <Box

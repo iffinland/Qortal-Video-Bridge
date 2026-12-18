@@ -9,8 +9,12 @@ import type {
   VideoEncoder,
   VideoTranscodePreset,
 } from '../src/types/video.js';
+import type { DetectedSource, SourcePlatform } from '../src/types/sources.js';
+import { PLATFORM_LABELS } from '../src/types/sources.js';
 import { buildIdentifier } from '../src/types/video.js';
 import { buildFormatArgs, PRESET_TARGET_HEIGHT } from './pipeline/formats.js';
+import type { YtDlpInfo } from './pipeline/metadata.js';
+import { mapSourceInfo } from './pipeline/metadata.js';
 import { buildFfmpegArgs, planProcessing } from './pipeline/plan.js';
 import { ffprobeArgs, parseFfprobeJson } from './pipeline/probe.js';
 import {
@@ -18,13 +22,20 @@ import {
   parseYtDlpProgress,
   ytDlpProgressArgs,
 } from './pipeline/progress.js';
+import {
+  frameSeekSeconds,
+  THUMBNAIL_ATTEMPTS,
+  THUMBNAIL_MAX_BYTES,
+  thumbnailArgs,
+} from './pipeline/thumbnail.js';
 import { ProcessError, runProcess, Semaphore } from './process.js';
 
 export interface JobManagerConfig {
   ytDlpBin: string;
   ffmpegBin: string;
   ffprobeBin: string;
-  ytDlpBaseArgs: () => string[];
+  /** Site-specific yt-dlp arguments, such as cookies for YouTube only. */
+  ytDlpBaseArgs: (platform: SourcePlatform) => string[];
   maxActiveDownloads: number;
   maxActiveProcessing: number;
   maxVideoDurationSeconds: number;
@@ -39,21 +50,10 @@ export interface JobManagerConfig {
   helperBaseUrl: string;
 }
 
-interface YtDlpInfo {
-  id?: string;
-  title?: string;
-  description?: string;
-  duration?: number | null;
-  thumbnail?: string;
-  channel?: string;
-  uploader?: string;
-  upload_date?: string;
-  webpage_url?: string;
-}
-
 interface JobRecord {
   status: HelperJobStatus;
   request: DownloadVideoRequest;
+  source: DetectedSource;
   preset: VideoTranscodePreset;
   encoder: VideoEncoder;
   controller: AbortController;
@@ -98,6 +98,7 @@ export class JobManager {
 
   create(
     request: DownloadVideoRequest,
+    source: DetectedSource,
     preset: VideoTranscodePreset,
     encoder: VideoEncoder
   ): string {
@@ -111,6 +112,7 @@ export class JobManager {
         message: 'Waiting for a free download slot.',
       },
       request,
+      source,
       preset,
       encoder,
       controller,
@@ -174,13 +176,24 @@ export class JobManager {
       });
       await this.processing.acquire(signal);
       let outputPath: string;
+      let durationSeconds: number;
       try {
-        outputPath = await this.process(record, sourcePath, identifier, info);
+        ({ outputPath, durationSeconds } = await this.process(
+          record,
+          sourcePath,
+          identifier,
+          info
+        ));
       } finally {
         this.processing.release();
       }
 
       await fs.rm(sourcePath, { force: true }).catch(() => undefined);
+      const thumbnailDataUrl = await this.makeThumbnail(
+        record,
+        outputPath,
+        durationSeconds
+      );
       const filename = path.basename(outputPath);
       const downloadId = this.config.registerPreparedFile({
         directory: record.directory,
@@ -200,7 +213,8 @@ export class JobManager {
           identifier,
           info,
           downloadId,
-          filename
+          filename,
+          thumbnailDataUrl
         ),
       });
     } catch (caughtError) {
@@ -232,7 +246,7 @@ export class JobManager {
     const targetHeight = PRESET_TARGET_HEIGHT[record.preset];
     const maxDuration = this.config.maxVideoDurationSeconds;
     const args = [
-      ...this.config.ytDlpBaseArgs(),
+      ...this.config.ytDlpBaseArgs(record.source.platform),
       '--no-playlist',
       ...buildFormatArgs(targetHeight, record.encoder),
       '--merge-output-format',
@@ -241,6 +255,9 @@ export class JobManager {
       `duration<=?${maxDuration} & !is_live`,
       '--write-info-json',
       '--no-write-playlist-metafiles',
+      '--write-thumbnail',
+      '--convert-thumbnails',
+      'jpg',
       '-o',
       'source.%(ext)s',
       '--print',
@@ -256,7 +273,7 @@ export class JobManager {
         progress: 0,
         message:
           attempt === 1
-            ? 'Downloading the video.'
+            ? `Downloading the video from ${PLATFORM_LABELS[record.source.platform]}.`
             : 'Download failed once. Trying again.',
       });
 
@@ -363,7 +380,56 @@ export class JobManager {
       }
     );
 
-    return outputPath;
+    return { outputPath, durationSeconds: probe.durationSeconds };
+  }
+
+  /**
+   * A small JPEG as a data URL: the source site's thumbnail when yt-dlp got
+   * one, else a frame of the video. Null when neither works; it is optional.
+   */
+  private async makeThumbnail(
+    record: JobRecord,
+    videoPath: string,
+    durationSeconds: number
+  ): Promise<string | null> {
+    const directory = path.dirname(videoPath);
+    const sourceImage = path.join(directory, 'source.jpg');
+    const output = path.join(directory, 'thumbnail.jpg');
+    const hasSourceImage = await fs
+      .stat(sourceImage)
+      .then((stat) => stat.size > 0)
+      .catch(() => false);
+
+    try {
+      for (const attempt of THUMBNAIL_ATTEMPTS) {
+        await runProcess(
+          this.config.ffmpegBin,
+          hasSourceImage
+            ? thumbnailArgs(sourceImage, output, attempt)
+            : thumbnailArgs(
+                videoPath,
+                output,
+                attempt,
+                frameSeekSeconds(durationSeconds)
+              ),
+          { cwd: directory, signal: record.controller.signal }
+        );
+        const bytes = await fs.readFile(output);
+        if (bytes.length <= THUMBNAIL_MAX_BYTES) {
+          return `data:image/jpeg;base64,${bytes.toString('base64')}`;
+        }
+      }
+    } catch (caughtError) {
+      console.warn(
+        `[job ${record.status.jobId}] no thumbnail: ${
+          caughtError instanceof Error ? caughtError.message : caughtError
+        }`
+      );
+    } finally {
+      await fs.rm(sourceImage, { force: true }).catch(() => undefined);
+      await fs.rm(output, { force: true }).catch(() => undefined);
+    }
+    return null;
   }
 
   private buildResult(
@@ -371,9 +437,11 @@ export class JobManager {
     identifier: string,
     info: YtDlpInfo,
     downloadId: string,
-    filename: string
+    filename: string,
+    thumbnailDataUrl: string | null
   ): DownloadVideoResponse {
     const { request } = record;
+    const fromSource = mapSourceInfo(info, record.source, identifier);
     return {
       success: true,
       message:
@@ -383,15 +451,11 @@ export class JobManager {
       downloadUrl: `${this.config.helperBaseUrl}/downloaded/${downloadId}`,
       qdnUrl: `/arbitrary/VIDEO/${request.name}/${identifier}`,
       videoMetadata: {
+        ...fromSource,
         videoId: info.id || identifier,
         sourceUrl: request.url,
-        title: info.title || identifier,
-        description: info.description || '',
-        duration: info.duration ?? null,
         identifier,
-        thumbnailUrl: info.thumbnail,
-        channelName: info.channel || info.uploader,
-        originalPublishDate: info.upload_date || undefined,
+        thumbnailUrl: thumbnailDataUrl ?? fromSource.sourceThumbnailUrl,
         encoder: record.encoder,
         transcodePreset: record.preset,
         stats: { likes: 0, shares: 0, tips: 0 },
@@ -428,6 +492,14 @@ const friendlyError = (caughtError: unknown) => {
 
   if (/Sign in to confirm|not a bot/i.test(message)) {
     return 'YouTube asks for a sign-in check. Set browser cookies for the helper and try again.';
+  }
+  if (
+    /Unsupported URL|No video formats found|no suitable formats/i.test(message)
+  ) {
+    return 'No video was found at this link, or this site is not supported.';
+  }
+  if (/HTTP Error 403|HTTP Error 429/i.test(message)) {
+    return 'The video site refused the download. It may be blocking programs or need a sign-in. Try again later.';
   }
   if (/Private video|members-only|This video is unavailable/i.test(message)) {
     return 'This video is private, members-only or unavailable.';

@@ -168,8 +168,8 @@ export const AddVideoDialog = ({
                 />
               </Button>
               <Typography variant="caption" color="text.secondary">
-                The file is published as-is. Use the YouTube import flow when
-                you need helper transcoding.
+                The file is published as-is. Use the link import above when you
+                need the helper to prepare a video.
               </Typography>
             </Stack>
           ) : (

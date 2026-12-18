@@ -104,7 +104,7 @@ export const ImportQueueCard = ({
 
           {items.length === 0 ? (
             <Typography color="text.secondary">
-              Add YouTube links above to build an import queue.
+              Add video links above to build an import queue.
             </Typography>
           ) : (
             <Stack spacing={1.25}>

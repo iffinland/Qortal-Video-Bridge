@@ -81,9 +81,9 @@ export const UploaderHero = ({
         <Typography variant="h3">Qortal Video Bridge</Typography>
 
         <Typography variant="body1" sx={{ maxWidth: 760, opacity: 0.88 }}>
-          Import YouTube videos to QDN from your own NODE. Paste a source URL,
-          let your local helper prepare it, then approve the Qortal publish
-          flow.
+          Import videos to QDN from your own NODE. Paste links from YouTube,
+          Rumble, Odysee, BitChute, PeerTube and many other sites, let your
+          local helper prepare them, then approve the Qortal publish flow.
         </Typography>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
@@ -93,8 +93,8 @@ export const UploaderHero = ({
             minRows={2}
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            label="YouTube URLs"
-            placeholder={`https://www.youtube.com/watch?v=...\nhttps://youtu.be/...`}
+            label="Video links"
+            placeholder={`https://www.youtube.com/watch?v=...\nhttps://odysee.com/...\nhttps://www.bitchute.com/video/...`}
             variant="filled"
             InputProps={{ disableUnderline: true }}
             sx={{

@@ -19,6 +19,8 @@ import type {
   HelperJobStatus,
 } from '../src/types/helper.js';
 import { HELPER_API_VERSION } from '../src/types/helper.js';
+import type { DetectedSource, SourcePlatform } from '../src/types/sources.js';
+import { checkSourceUrl } from '../src/types/sources.js';
 import { PRESET_TARGET_HEIGHT } from './pipeline/formats.js';
 import { JOB_FOLDER_PREFIX, JobManager } from './jobs.js';
 import { runProcess } from './process.js';
@@ -98,7 +100,7 @@ const FFPROBE_BIN =
     : 'ffprobe');
 const YT_DLP_BIN = resolveYtDlpBinary();
 
-const getYtDlpBaseArgs = () => {
+const getYtDlpBaseArgs = (platform: SourcePlatform) => {
   const args: string[] = [];
 
   if (YT_DLP_JS_RUNTIMES) {
@@ -107,10 +109,13 @@ const getYtDlpBaseArgs = () => {
   if (YT_DLP_REMOTE_COMPONENTS) {
     args.push('--remote-components', YT_DLP_REMOTE_COMPONENTS);
   }
-  if (YT_DLP_COOKIES_FILE) {
-    args.push('--cookies', YT_DLP_COOKIES_FILE);
-  } else if (YT_DLP_COOKIES_FROM_BROWSER) {
-    args.push('--cookies-from-browser', YT_DLP_COOKIES_FROM_BROWSER);
+  // Browser cookies are the creator's YouTube sign-in; other sites never see them.
+  if (platform === 'youtube') {
+    if (YT_DLP_COOKIES_FILE) {
+      args.push('--cookies', YT_DLP_COOKIES_FILE);
+    } else if (YT_DLP_COOKIES_FROM_BROWSER) {
+      args.push('--cookies-from-browser', YT_DLP_COOKIES_FROM_BROWSER);
+    }
   }
 
   return args;
@@ -210,23 +215,13 @@ const getDependencyStatus = async (force = false) => {
   return value;
 };
 
-const isSupportedYouTubeUrl = (value: string) => {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      (url.hostname === 'www.youtube.com' ||
-        url.hostname === 'youtube.com' ||
-        url.hostname === 'm.youtube.com' ||
-        url.hostname === 'youtu.be')
-    );
-  } catch {
-    return false;
-  }
-};
-
 type JobRequestCheck =
-  | { ok: true; preset: VideoTranscodePreset; encoder: VideoEncoder }
+  | {
+      ok: true;
+      source: DetectedSource;
+      preset: VideoTranscodePreset;
+      encoder: VideoEncoder;
+    }
   | { ok: false; status: number; message: string };
 
 const checkJobRequest = async (
@@ -242,12 +237,9 @@ const checkJobRequest = async (
       message: 'url, name, address, and publicKey are required.',
     };
   }
-  if (!isSupportedYouTubeUrl(url)) {
-    return {
-      ok: false,
-      status: 400,
-      message: 'Only valid YouTube HTTPS URLs are supported.',
-    };
+  const sourceCheck = checkSourceUrl(url);
+  if (!sourceCheck.ok) {
+    return { ok: false, status: 400, message: sourceCheck.reason };
   }
   if (preparedDownloads.size + jobs.unfinishedCount >= MAX_PREPARED_DOWNLOADS) {
     return {
@@ -278,6 +270,7 @@ const checkJobRequest = async (
 
   return {
     ok: true,
+    source: sourceCheck.source,
     preset: normalizePreset(body?.transcodePreset),
     encoder: normalizeEncoder(body?.encoder),
   };
@@ -381,7 +374,12 @@ app.post(
       return;
     }
 
-    const jobId = jobs.create(request.body, check.preset, check.encoder);
+    const jobId = jobs.create(
+      request.body,
+      check.source,
+      check.preset,
+      check.encoder
+    );
     response.status(202).json({ jobId });
   }
 );
@@ -419,7 +417,12 @@ app.post(
       return;
     }
 
-    const jobId = jobs.create(request.body, check.preset, check.encoder);
+    const jobId = jobs.create(
+      request.body,
+      check.source,
+      check.preset,
+      check.encoder
+    );
     const status = await jobs.wait(jobId);
 
     if (status?.phase === 'ready' && status.result) {

@@ -1,6 +1,6 @@
 # Qortal Video Bridge
 
-Local-first creator tool for importing YouTube videos into Qortal QDN.
+Local-first creator tool for importing videos from YouTube and other video sites into Qortal QDN.
 
 The published q-app is only the frontend. Video downloading and transcoding run in a local
 helper on the creator's computer. The helper downloads the source with `yt-dlp`, transcodes it
@@ -113,6 +113,22 @@ DOWNLOAD_TTL_MS=1800000
 - `MAX_PREPARED_DOWNLOADS` limits how many videos the helper holds on disk, finished or in work.
 
 Use `YT_DLP_COOKIES_FILE` or `YT_DLP_COOKIES_FROM_BROWSER` when YouTube requires authentication.
+These cookies are sent to YouTube only, never to other sites.
+
+## Supported sites
+
+QVB recognises YouTube, Rumble, Odysee, BitChute, PeerTube (any server), Vimeo, Dailymotion and
+Substack links, and passes any other public video page to yt-dlp, which knows many more sites.
+Tested on 2026-12-18: YouTube, Odysee, BitChute and PeerTube. Rumble served its pages without
+video links to scripts that day, so Rumble may fail until it changes that.
+
+Links to this computer or the home network (`localhost`, `127.0.0.1`, `192.168.x.x` and similar)
+are refused, because any q-app open in Hub can call the helper.
+
+Everything the site gives is kept in the video's metadata: title, full description, duration,
+channel name and link, original publish date and time, tags, categories, chapters, license,
+language and the original thumbnail address. A small copy of the thumbnail (at most 120 KB) is
+stored inside the metadata, so it shows without contacting the source site.
 
 ## How a video is prepared
 

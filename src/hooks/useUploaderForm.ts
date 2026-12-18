@@ -10,20 +10,7 @@ import {
   MAX_IMPORT_QUEUE_ITEMS,
   type ImportQueueCandidate,
 } from './useImportQueue';
-
-const extractVideoFingerprint = (value: string) => {
-  try {
-    const url = new URL(value.trim());
-
-    if (url.hostname.includes('youtu.be')) {
-      return url.pathname.slice(1);
-    }
-
-    return url.searchParams.get('v') || value.trim();
-  } catch {
-    return value.trim();
-  }
-};
+import { checkSourceUrl, sourceFingerprint } from '../types/sources';
 
 interface UseUploaderFormParams {
   currentQueueUrls: string[];
@@ -80,22 +67,28 @@ export const useUploaderForm = ({
     );
 
     if (!parsedUrls.length) {
-      setDuplicateWarning('Add at least one YouTube URL before queueing.');
+      setDuplicateWarning('Add at least one video link before queueing.');
       return;
     }
 
     const queueFingerprints = new Set(
-      currentQueueUrls.map((queueUrl) => extractVideoFingerprint(queueUrl))
+      currentQueueUrls.map((queueUrl) => sourceFingerprint(queueUrl))
     );
     const candidates: ImportQueueCandidate[] = [];
     const skipped: string[] = [];
 
     parsedUrls.forEach((parsedUrl) => {
-      const nextFingerprint = extractVideoFingerprint(parsedUrl);
+      const check = checkSourceUrl(parsedUrl);
+      if (!check.ok) {
+        skipped.push(`Not added (${check.reason}): ${parsedUrl}`);
+        return;
+      }
+
+      const nextFingerprint = sourceFingerprint(parsedUrl);
       const duplicate = knownVideos.find(
         (video) =>
           video.sourceUrl.trim() === parsedUrl ||
-          extractVideoFingerprint(video.sourceUrl) === nextFingerprint
+          sourceFingerprint(video.sourceUrl) === nextFingerprint
       );
 
       if (duplicate) {

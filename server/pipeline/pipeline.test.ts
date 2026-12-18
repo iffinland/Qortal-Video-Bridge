@@ -37,7 +37,7 @@ describe('buildFormatArgs', () => {
       '-S',
       'res:720,vcodec:h264,acodec:aac',
       '-f',
-      'bv*[height<=720]+ba/b[height<=720]/bv*+ba/b',
+      'bv*[height<=?720]+ba/b[height<=?720]/bv*+ba/b',
     ]);
   });
 

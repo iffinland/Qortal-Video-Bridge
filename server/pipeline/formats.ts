@@ -17,6 +17,7 @@ export const PRESET_TARGET_HEIGHT: Record<VideoTranscodePreset, number> = {
  *
  * `res` in yt-dlp's sort is the smaller frame side, so portrait videos are
  * handled too. The `-f` chain falls back to any format when nothing fits.
+ * `<=?` lets through formats without a known height (Odysee, BitChute).
  */
 export const buildFormatArgs = (
   targetHeight: number,
@@ -30,6 +31,6 @@ export const buildFormatArgs = (
     '-S',
     `res:${h},vcodec:${vcodec},acodec:${acodec}`,
     '-f',
-    `bv*[height<=${h}]+ba/b[height<=${h}]/bv*+ba/b`,
+    `bv*[height<=?${h}]+ba/b[height<=?${h}]/bv*+ba/b`,
   ];
 };

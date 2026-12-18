@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { formatDuration, useResourceStatus } from 'qapp-core';
 import { lazy, Suspense, useState } from 'react';
+import { PLATFORM_LABELS } from '../types/sources';
 import type { VideoMetadata } from '../types/video';
 import {
   buildChatLink,
@@ -239,7 +240,7 @@ export const VideoCard = ({
               {video.originalPublishDate ? (
                 <Chip
                   size="small"
-                  label={`YouTube: ${formatVideoDate(video.originalPublishDate)}`}
+                  label={`${PLATFORM_LABELS[video.sourcePlatform ?? 'youtube'] ?? 'Source'}: ${formatVideoDate(video.originalPublishDate)}`}
                 />
               ) : null}
             </Stack>

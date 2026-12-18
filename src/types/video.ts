@@ -1,3 +1,11 @@
+import type { SourcePlatform } from './sources.js';
+import { detectSource, sourceIdentifierPart } from './sources.js';
+
+export interface ImportedChapter {
+  startTime: number;
+  title: string;
+}
+
 export interface VideoMetadata {
   videoId: string;
   sourceUrl: string;
@@ -13,7 +21,21 @@ export interface VideoMetadata {
     identifier: string;
   };
   channelName?: string;
+  /** YYYYMMDD, as the source site reports it. */
   originalPublishDate?: string;
+  /** Exact original publish time (ISO 8601), when the source gives one. */
+  originalPublishedAt?: string;
+  /** Imported videos: the site the video came from. */
+  sourcePlatform?: SourcePlatform;
+  sourceId?: string;
+  channelUrl?: string;
+  /** The source site's own thumbnail address; thumbnailUrl holds a copy. */
+  sourceThumbnailUrl?: string;
+  tags?: string[];
+  categories?: string[];
+  chapters?: ImportedChapter[];
+  license?: string;
+  language?: string;
   performer?: string;
   playlist?: string;
   publishedDate?: string;
@@ -101,24 +123,16 @@ const sanitizeIdentifierPart = (value: string) =>
     .replace(/https?:\/\//g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
+    .slice(0, 36)
+    .replace(/-+$/g, '');
 
-const extractYouTubeId = (url: string) => {
-  try {
-    const parsedUrl = new URL(url);
-    if (parsedUrl.hostname.includes('youtu.be')) {
-      return sanitizeIdentifierPart(parsedUrl.pathname.slice(1));
-    }
-
-    return sanitizeIdentifierPart(parsedUrl.searchParams.get('v') || '');
-  } catch {
-    return '';
-  }
-};
-
+/** `qvb-<source part>-<time>`; YouTube keeps the old `qvb-<id>-<time>` form. */
 export const buildIdentifier = (url: string, title?: string) => {
-  const videoId = extractYouTubeId(url);
-  const fallback = sanitizeIdentifierPart(title || url) || 'video';
+  const source = detectSource(url);
+  const part =
+    (source && sourceIdentifierPart(source)) ||
+    sanitizeIdentifierPart(title || url) ||
+    'video';
 
-  return `${VIDEO_IDENTIFIER_PREFIX}-${videoId || fallback}-${Date.now()}`;
+  return `${VIDEO_IDENTIFIER_PREFIX}-${part}-${Date.now()}`;
 };
