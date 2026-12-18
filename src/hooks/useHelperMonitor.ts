@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
+import { helperSetupState } from '../utils/helperSetup';
 import { getHelperUrl } from '../config/helper';
 import type {
   HelperCleanupResponse,
@@ -49,6 +50,7 @@ export const useHelperMonitor = () => {
       );
       setHealth(response.data);
     } catch (caughtError) {
+      setHealth(null);
       setError(
         normalizeHelperMonitorError(
           caughtError,
@@ -84,13 +86,19 @@ export const useHelperMonitor = () => {
 
   useEffect(() => {
     void loadHealth();
-
-    const interval = window.setInterval(() => {
-      void loadHealth();
-    }, 30000);
-
-    return () => window.clearInterval(interval);
   }, [loadHealth]);
+
+  // Check often while the helper is being installed or set up.
+  const settled = helperSetupState(health) === 'ready';
+  useEffect(() => {
+    const interval = window.setInterval(
+      () => {
+        void loadHealth();
+      },
+      settled ? 30000 : 5000
+    );
+    return () => window.clearInterval(interval);
+  }, [loadHealth, settled]);
 
   return {
     actionError,

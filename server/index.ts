@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import { accessSync, constants, existsSync, promises as fs } from 'node:fs';
+import { existsSync, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadEnvFile } from 'node:process';
@@ -23,12 +23,31 @@ import type { DetectedSource, SourcePlatform } from '../src/types/sources.js';
 import { checkSourceUrl } from '../src/types/sources.js';
 import { PRESET_TARGET_HEIGHT } from './pipeline/formats.js';
 import { JOB_FOLDER_PREFIX, JobManager } from './jobs.js';
-import { runProcess } from './process.js';
+import {
+  isAllowedHostHeader,
+  isLoopbackOrigin,
+  normalizeOrigin,
+  OriginPolicy,
+} from './origins.js';
+import { SETUP_PAGE_CSP, SETUP_SCRIPT, setupPageHtml } from './setupPage.js';
+import type { ToolStatus } from './tools.js';
+import { helperDataDir, ToolManager } from './tools.js';
+import { helperAnswers, logToFile, openInBrowser } from './desktop.js';
+
+const OPEN_SETUP = process.argv.includes('--open-setup');
+if (process.argv.includes('--log-to-file')) {
+  logToFile(helperDataDir());
+}
 
 const helperEnvPath = new URL('./.env', import.meta.url);
 
 if (existsSync(helperEnvPath)) {
   loadEnvFile(helperEnvPath);
+}
+// Installed helpers keep their settings next to the downloaded tools.
+const userSettingsPath = path.join(helperDataDir(), 'settings.env');
+if (existsSync(userSettingsPath)) {
+  loadEnvFile(userSettingsPath);
 }
 
 const PORT = Number(process.env.PORT || 3001);
@@ -44,7 +63,11 @@ const MAX_VIDEO_DURATION_SECONDS = Number(
 const YT_DLP_COOKIES_FILE = process.env.YT_DLP_COOKIES_FILE?.trim() || '';
 const YT_DLP_COOKIES_FROM_BROWSER =
   process.env.YT_DLP_COOKIES_FROM_BROWSER?.trim() || '';
-const YT_DLP_JS_RUNTIMES = process.env.YT_DLP_JS_RUNTIMES?.trim() || 'node';
+// yt-dlp needs a JavaScript runtime for YouTube; the helper's own Node works.
+const YT_DLP_JS_RUNTIMES =
+  process.env.YT_DLP_JS_RUNTIMES?.trim() || `node:${process.execPath}`;
+const HELPER_VERSION = process.env.QVB_VERSION || 'development';
+const APP_LINK = 'qortal://APP/Qortal-Video-Bridge';
 const YT_DLP_REMOTE_COMPONENTS =
   process.env.YT_DLP_REMOTE_COMPONENTS?.trim() || '';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
@@ -75,30 +98,12 @@ const normalizeEncoder = (value?: string): VideoEncoder => {
     : 'h264';
 };
 
-const bundledYtDlpPath = path.resolve(
-  process.cwd(),
-  'node_modules/youtube-dl-exec/bin/yt-dlp'
-);
-
-const resolveYtDlpBinary = () => {
-  if (process.env.YT_DLP_BIN?.trim()) {
-    return process.env.YT_DLP_BIN.trim();
-  }
-  try {
-    accessSync(bundledYtDlpPath, constants.X_OK);
-    return bundledYtDlpPath;
-  } catch {
-    return 'yt-dlp';
-  }
-};
-
-const FFMPEG_BIN = process.env.FFMPEG_BIN?.trim() || 'ffmpeg';
-const FFPROBE_BIN =
-  process.env.FFPROBE_BIN?.trim() ||
-  (FFMPEG_BIN.includes('/')
-    ? path.join(path.dirname(FFMPEG_BIN), 'ffprobe')
-    : 'ffprobe');
-const YT_DLP_BIN = resolveYtDlpBinary();
+const tools = new ToolManager({
+  ytDlpBin: process.env.YT_DLP_BIN?.trim() || undefined,
+  ffmpegBin: process.env.FFMPEG_BIN?.trim() || undefined,
+  ffprobeBin: process.env.FFPROBE_BIN?.trim() || undefined,
+});
+const origins = new OriginPolicy(helperDataDir(), ALLOWED_ORIGINS);
 
 const getYtDlpBaseArgs = (platform: SourcePlatform) => {
   const args: string[] = [];
@@ -108,6 +113,10 @@ const getYtDlpBaseArgs = (platform: SourcePlatform) => {
   }
   if (YT_DLP_REMOTE_COMPONENTS) {
     args.push('--remote-components', YT_DLP_REMOTE_COMPONENTS);
+  }
+  // yt-dlp merges and converts with ffmpeg; point it to the helper's copy.
+  if (path.isAbsolute(tools.ffmpegBin)) {
+    args.push('--ffmpeg-location', path.dirname(tools.ffmpegBin));
   }
   // Browser cookies are the creator's YouTube sign-in; other sites never see them.
   if (platform === 'youtube') {
@@ -144,9 +153,15 @@ const removePreparedDownload = async (downloadId: string) => {
 };
 
 const jobs = new JobManager({
-  ytDlpBin: YT_DLP_BIN,
-  ffmpegBin: FFMPEG_BIN,
-  ffprobeBin: FFPROBE_BIN,
+  get ytDlpBin() {
+    return tools.ytDlpBin;
+  },
+  get ffmpegBin() {
+    return tools.ffmpegBin;
+  },
+  get ffprobeBin() {
+    return tools.ffprobeBin;
+  },
   ytDlpBaseArgs: getYtDlpBaseArgs,
   maxActiveDownloads: MAX_ACTIVE_DOWNLOADS,
   maxActiveProcessing: MAX_ACTIVE_JOBS,
@@ -166,53 +181,35 @@ const jobs = new JobManager({
   },
 });
 
-const checkBinary = async (
-  binary: string,
-  args: string[]
-): Promise<HelperDependencyStatus> => {
-  try {
-    await runProcess(binary, args, { cwd: process.cwd() });
-    return { available: true, binary };
-  } catch (caughtError) {
-    return {
-      available: false,
-      binary,
-      error:
-        caughtError instanceof Error
-          ? caughtError.message
-          : `Could not execute ${binary}.`,
-    };
-  }
+const toDependency = (tool: ToolStatus): HelperDependencyStatus => ({
+  available: tool.state === 'ready',
+  binary: tool.binary || '',
+  state: tool.state,
+  progress: tool.progress,
+  version: tool.version,
+  error: tool.state === 'ready' ? undefined : tool.message,
+});
+
+const getDependencyStatus = () => {
+  const status = tools.status;
+  return {
+    ytDlp: toDependency(status.ytDlp),
+    ffmpeg: toDependency(status.ffmpeg),
+  };
 };
 
-let dependencyCache: {
-  at: number;
-  value: HelperHealthResponse['dependencies'];
-} | null = null;
-const DEPENDENCY_CACHE_MS = 60_000;
-
-const getDependencyStatus = async (force = false) => {
-  if (
-    !force &&
-    dependencyCache &&
-    Date.now() - dependencyCache.at < DEPENDENCY_CACHE_MS
-  ) {
-    return dependencyCache.value;
+const toolsNotReadyMessage = () => {
+  const status = tools.status;
+  const installing = (['ytDlp', 'ffmpeg'] as const).filter((name) =>
+    ['checking', 'downloading'].includes(status[name].state)
+  );
+  if (installing.length > 0) {
+    return 'The helper is still setting up its video tools. Try again in a minute.';
   }
-  const [ytDlp, ffmpeg, ffprobe] = await Promise.all([
-    checkBinary(YT_DLP_BIN, ['--version']),
-    checkBinary(FFMPEG_BIN, ['-version']),
-    checkBinary(FFPROBE_BIN, ['-version']),
-  ]);
-  // ffprobe ships with ffmpeg; report a missing ffprobe as an ffmpeg problem.
-  const value = {
-    ytDlp,
-    ffmpeg: ffprobe.available
-      ? ffmpeg
-      : { ...ffprobe, error: `ffprobe is missing: ${ffprobe.error || ''}` },
-  };
-  dependencyCache = { at: Date.now(), value };
-  return value;
+  const missing = (['ytDlp', 'ffmpeg'] as const)
+    .filter((name) => status[name].state === 'missing')
+    .map((name) => (name === 'ytDlp' ? 'yt-dlp' : 'ffmpeg'));
+  return `The helper is missing ${missing.join(' and ')}. Open ${helperBaseUrl} on this computer to fix it.`;
 };
 
 type JobRequestCheck =
@@ -250,22 +247,8 @@ const checkJobRequest = async (
     };
   }
 
-  const dependencies = await getDependencyStatus();
-  if (!dependencies.ytDlp.available) {
-    return {
-      ok: false,
-      status: 503,
-      message:
-        `yt-dlp is not available. ${dependencies.ytDlp.error || ''}`.trim(),
-    };
-  }
-  if (!dependencies.ffmpeg.available) {
-    return {
-      ok: false,
-      status: 503,
-      message:
-        `ffmpeg is not available. ${dependencies.ffmpeg.error || ''}`.trim(),
-    };
+  if (!tools.ready) {
+    return { ok: false, status: 503, message: toolsNotReadyMessage() };
   }
 
   return {
@@ -278,22 +261,58 @@ const checkJobRequest = async (
 
 const app = express();
 
+const hostIsLoopback = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
+
+// Refuse other host names: a web page cannot reach the helper by pointing
+// its own domain at 127.0.0.1.
+app.use((request, response, next) => {
+  if (hostIsLoopback && !isAllowedHostHeader(request.headers.host, PORT)) {
+    response.status(421).json({ message: 'Unknown host.' });
+    return;
+  }
+  next();
+});
+
+// Pages on public addresses must ask before calling a local service
+// (Chrome's Private Network Access); answer for the pages that are allowed.
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+  if (
+    origin &&
+    request.method === 'OPTIONS' &&
+    request.headers['access-control-request-private-network'] === 'true' &&
+    origins.allows(origin)
+  ) {
+    response.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  next();
+});
+
 app.use(
   cors({
     origin(origin, callback) {
-      if (
-        !origin ||
-        ALLOWED_ORIGINS.length === 0 ||
-        ALLOWED_ORIGINS.includes(origin)
-      ) {
+      if (!origin || origins.allows(origin)) {
         callback(null, true);
         return;
       }
-
-      callback(new Error('Origin is not allowed by helper CORS policy.'));
+      origins.noteRefused(origin);
+      callback(null, false);
     },
   })
 );
+
+// A page whose origin is not allowed gets no CORS headers, so the browser
+// hides the answer; refuse the request itself too.
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+  if (origin && !origins.allows(origin)) {
+    response.status(403).json({
+      message: `This page (${origin}) may not use the helper. Allow it on ${helperBaseUrl} if it is your Qortal node.`,
+    });
+    return;
+  }
+  next();
+});
 app.use(express.json({ limit: '2mb' }));
 app.use((_request, response, next) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -305,12 +324,14 @@ app.use((_request, response, next) => {
 app.get(
   '/health',
   async (_request, response: express.Response<HelperHealthResponse>) => {
-    const dependencies = await getDependencyStatus();
+    const dependencies = getDependencyStatus();
 
     response.json({
       ok: dependencies.ytDlp.available && dependencies.ffmpeg.available,
       apiVersion: HELPER_API_VERSION,
       mode: 'local',
+      helperVersion: HELPER_VERSION,
+      setupUrl: helperBaseUrl,
       port: PORT,
       helperUrl: helperBaseUrl,
       preparedDownloads: preparedDownloads.size,
@@ -323,6 +344,62 @@ app.get(
       availableEncoders: ENCODERS,
       dependencies,
     });
+  }
+);
+
+/** Setup actions may only come from the helper's own page. */
+const fromSetupPage = (request: { headers: express.Request['headers'] }) => {
+  const origin = normalizeOrigin(request.headers.origin || '');
+  return Boolean(
+    origin && isLoopbackOrigin(origin) && new URL(origin).port === String(PORT)
+  );
+};
+
+app.get('/', (_request, response) => {
+  response.setHeader('Content-Security-Policy', SETUP_PAGE_CSP);
+  response.type('html').send(setupPageHtml(APP_LINK));
+});
+
+app.get('/setup.js', (_request, response) => {
+  response.type('application/javascript').send(SETUP_SCRIPT);
+});
+
+app.get('/setup/status', (_request, response) => {
+  response.json({
+    helperVersion: HELPER_VERSION,
+    tools: tools.status,
+    origins: origins.summary,
+  });
+});
+
+app.post('/setup/tools/retry', (request, response) => {
+  if (!fromSetupPage(request)) {
+    response.status(403).json({ message: 'Use the helper page.' });
+    return;
+  }
+  void tools.prepare();
+  response.json({ success: true });
+});
+
+app.post(
+  '/setup/origins',
+  async (
+    request: express.Request<
+      unknown,
+      unknown,
+      { origin?: string; allow?: boolean }
+    >,
+    response
+  ) => {
+    if (!fromSetupPage(request)) {
+      response.status(403).json({ message: 'Use the helper page.' });
+      return;
+    }
+    const origin = request.body?.origin || '';
+    const changed = request.body?.allow
+      ? await origins.approve(origin)
+      : await origins.revoke(origin);
+    response.status(changed ? 200 : 400).json({ success: changed });
   }
 );
 
@@ -435,12 +512,15 @@ app.post(
   }
 );
 
-void getDependencyStatus(true).then((dependencies) => {
-  if (!dependencies.ytDlp.available) {
-    console.warn(`yt-dlp unavailable at startup: ${dependencies.ytDlp.error}`);
-  }
-  if (!dependencies.ffmpeg.available) {
-    console.warn(`ffmpeg unavailable at startup: ${dependencies.ffmpeg.error}`);
+void origins.load();
+void tools.prepare().then(() => {
+  const status = tools.status;
+  for (const [name, tool] of Object.entries(status)) {
+    console.log(
+      `${name}: ${tool.state}${tool.version ? ` ${tool.version}` : ''}${
+        tool.source ? ` (${tool.source})` : ''
+      }${tool.message ? ` — ${tool.message}` : ''}`
+    );
   }
 });
 
@@ -468,6 +548,18 @@ void removeStaleWorkFolders();
 app.listen(PORT, HOST, (error?: Error) => {
   if (error) {
     const inUse = (error as NodeJS.ErrnoException).code === 'EADDRINUSE';
+    if (inUse && OPEN_SETUP) {
+      // The app menu entry: the helper already runs, so just show its page.
+      void helperAnswers(helperBaseUrl).then((answers) => {
+        if (answers) openInBrowser(helperBaseUrl);
+        else
+          console.error(
+            `Port ${PORT} is used by another program, so the helper cannot start.`
+          );
+        setTimeout(() => process.exit(answers ? 0 : 1), 500);
+      });
+      return;
+    }
     console.error(
       inUse
         ? `Port ${PORT} is already in use. Another helper may already be running: open ${helperBaseUrl}/health to check.`
@@ -476,6 +568,7 @@ app.listen(PORT, HOST, (error?: Error) => {
     process.exit(1);
   }
   console.log(
-    `Video helper listening on ${helperBaseUrl} (local creator mode)`
+    `Qortal Video Bridge helper ${HELPER_VERSION} listening on ${helperBaseUrl}`
   );
+  if (OPEN_SETUP) openInBrowser(helperBaseUrl);
 });

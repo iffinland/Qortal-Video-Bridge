@@ -52,6 +52,8 @@ export const runProcess = (
       cwd: options.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       signal: options.signal,
+      // The helper runs without a console window on Windows; keep tools hidden too.
+      windowsHide: true,
     });
 
     let stdout = '';

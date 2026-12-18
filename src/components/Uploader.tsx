@@ -7,7 +7,10 @@ import {
 } from './uploader/constants';
 import { ImportQueueCard } from './uploader/ImportQueueCard';
 import { LibraryPaginationCard } from './uploader/LibraryPaginationCard';
+import { HelperSetupGuide } from './uploader/HelperSetupGuide';
 import { LocalHelperCard } from './uploader/LocalHelperCard';
+import { getHelperUrl } from '../config/helper';
+import { helperSetupState } from '../utils/helperSetup';
 import { UploaderAlerts } from './uploader/UploaderAlerts';
 import { UploaderHero } from './uploader/UploaderHero';
 import { VideoLibraryCard } from './uploader/VideoLibraryCard';
@@ -54,6 +57,7 @@ const Uploader = () => {
     refreshHealth,
     runCleanup,
   } = useHelperPanel();
+  const setupState = helperSetupState(health);
 
   const {
     addVideo,
@@ -118,6 +122,14 @@ const Uploader = () => {
 
   return (
     <Stack spacing={3}>
+      {setupState !== 'ready' ? (
+        <HelperSetupGuide
+          health={health}
+          state={setupState}
+          helperUrl={getHelperUrl()}
+        />
+      ) : null}
+
       <UploaderHero
         canPublish={canPublish}
         healthOk={Boolean(health?.ok)}

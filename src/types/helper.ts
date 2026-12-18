@@ -11,6 +11,10 @@ export interface HelperDependencyStatus {
   available: boolean;
   binary: string;
   error?: string;
+  /** Helpers from 1.2 on: the tool is being installed, with progress 0..1. */
+  state?: 'checking' | 'downloading' | 'ready' | 'missing';
+  progress?: number;
+  version?: string;
 }
 
 export interface HelperHealthResponse {
@@ -21,6 +25,10 @@ export interface HelperHealthResponse {
   activeJobs: number;
   queuedJobs: number;
   mode: 'local';
+  /** Helper release version, from 1.2 on. */
+  helperVersion?: string;
+  /** The helper's own setup page. */
+  setupUrl?: string;
   maxVideoDurationSeconds: number;
   helperUrl: string;
   defaultPreset: VideoTranscodePreset;

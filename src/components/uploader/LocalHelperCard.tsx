@@ -33,9 +33,9 @@ export const LocalHelperCard = ({
         <Box>
           <Typography variant="h5">Local helper</Typography>
           <Typography variant="body2" color="text.secondary">
-            This q-app expects a helper on your own computer. Install `yt-dlp`
-            and `ffmpeg`, keep the helper running, then use this dashboard as
-            the creator UI.
+            The helper on your computer downloads and prepares the videos. It
+            starts by itself when you log in.{' '}
+            {health?.helperVersion ? `Version ${health.helperVersion}.` : ''}
           </Typography>
         </Box>
 
@@ -93,8 +93,8 @@ export const LocalHelperCard = ({
 
         {!healthOk ? (
           <Alert severity="warning">
-            Local publishing is disabled until the helper, `yt-dlp`, and
-            `ffmpeg` are all available on this computer.
+            Importing is off until the helper and its video tools are ready. The
+            setup steps are at the top of this page.
           </Alert>
         ) : null}
       </Stack>

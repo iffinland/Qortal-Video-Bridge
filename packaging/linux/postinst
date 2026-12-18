@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+  if command -v systemctl >/dev/null 2>&1; then
+    # Start the helper at every login, for every user of this computer.
+    systemctl --global enable qortal-video-bridge.service >/dev/null 2>&1 || true
+    # Start or restart it now for the people who are logged in.
+    if command -v loginctl >/dev/null 2>&1; then
+      for user in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
+        if [ -n "$2" ]; then
+          systemctl --user --machine="$user@" try-restart qortal-video-bridge.service >/dev/null 2>&1 || true
+        fi
+        systemctl --user --machine="$user@" start qortal-video-bridge.service >/dev/null 2>&1 || true
+      done
+    fi
+  fi
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+  fi
+fi
+
+exit 0

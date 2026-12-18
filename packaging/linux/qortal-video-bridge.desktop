@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Qortal Video Bridge
+GenericName=Video helper for Qortal
+Comment=Prepare videos from YouTube and other sites for publishing on Qortal
+Exec=@APP_DIR@/qortal-video-bridge
+Icon=qortal-video-bridge
+Terminal=false
+Categories=AudioVideo;Video;Network;
+Keywords=Qortal;video;YouTube;Rumble;Q-Tube;

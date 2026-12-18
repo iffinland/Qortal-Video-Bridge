@@ -1,0 +1,12 @@
+[Unit]
+Description=Qortal Video Bridge helper
+Documentation=https://github.com/iffinland/Qortal-Video-Bridge
+After=network-online.target
+
+[Service]
+ExecStart=@APP_DIR@/node @APP_DIR@/qvb-helper.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

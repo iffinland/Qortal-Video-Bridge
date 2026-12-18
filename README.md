@@ -13,89 +13,107 @@ computer as Qortal Hub at `http://127.0.0.1:3001`.
 ## Architecture
 
 - `dist/` is the q-app frontend that is published as `APP/Qortal-Video-Bridge`.
-- `server/index.ts` is the local helper. It listens on `http://127.0.0.1:3001`.
-- The helper needs local access to `yt-dlp`, `ffmpeg`, and temporary disk space.
+- `server/index.ts` is the local helper. It listens on `http://127.0.0.1:3001` and serves its
+  setup page there.
+- The helper installs and updates `yt-dlp` itself, uses the computer's `ffmpeg` or installs one,
+  and needs temporary disk space.
 - A remote Qortal node can be used through an SSH tunnel. In the tested setup the node API was
   forwarded to local port `24991`.
 - No domain, reverse proxy, or shared public helper is required.
 
-## Tested environment
+## Install the helper
 
-The current end-to-end workflow has been verified with:
+Creators install the helper once; it then starts by itself at every login.
 
-- Node.js `24.18.0`
-- npm `12.0.1`
-- ffmpeg `7.1.5`
-- yt-dlp `2026.08.30`
-- Qortal Hub `3.0.3`
+1. Download the helper for your computer from the
+   [latest release](https://github.com/iffinland/Qortal-Video-Bridge/releases/latest):
+   - Windows: `QortalVideoBridge-Setup.exe`
+   - Ubuntu, Debian, Linux Mint: `qortal-video-bridge_amd64.deb`
+   - Other Linux: `qortal-video-bridge-linux-x64.tar.gz` (unpack it and run `./install.sh`)
+2. Open the downloaded file and install it. Windows may say "Windows protected your PC" because
+   the installer is not signed with a paid certificate yet: click "More info", then "Run anyway".
+3. The helper page opens in your browser at `http://127.0.0.1:3001`. The helper downloads yt-dlp
+   (and ffmpeg on Windows) and checks them against their published checksums. Wait until every
+   step shows a check mark.
+4. Open `qortal://APP/Qortal-Video-Bridge` in Qortal Hub. The app finds the helper by itself.
+5. Paste a video link and publish.
 
-Node.js 22 or newer is required.
+The app shows the same steps when it cannot find the helper. To start the helper by hand, or to
+open its page again, use "Qortal Video Bridge" in the Start menu or app menu.
 
-## Install
+What the installers do:
 
-Install Node.js, `ffmpeg`, and `yt-dlp`, then install the project dependencies:
+- Windows: installs for the current user in `%LOCALAPPDATA%\Programs\QortalVideoBridge` (no
+  administrator needed), adds a Start menu entry and starts the helper at login without a window.
+  Uninstall it in Settings > Apps.
+- `.deb`: installs to `/opt/qortal-video-bridge`, depends on the system `ffmpeg`, and starts the
+  helper as a systemd user service at every login. Remove it with `sudo apt remove
+qortal-video-bridge`.
+- `.tar.gz`: installs to `~/.local/opt/qortal-video-bridge` with a systemd user service, or a
+  desktop autostart entry when there is no systemd. `uninstall.sh` removes it.
+
+The helper keeps its downloaded tools, settings and log in its data folder:
+`~/.local/share/qortal-video-bridge` on Linux, `%LOCALAPPDATA%\QortalVideoBridge` on Windows.
+It checks for a new yt-dlp once a day, because video sites change often.
+
+Only Qortal Hub may use the helper: requests from pages on this computer's addresses (a local
+node, also through an SSH tunnel) and from Hub's public node `https://ext-node.qortal.link` are
+answered. If you use Hub with a node on another computer, the helper page lists the refused
+address with an "Allow" button.
+
+## Run from source
+
+For development, install Node.js 22 or newer, then:
 
 ```bash
-git clone git@github.com:iffinland/Qortal-Video-Bridge.git
+git clone https://github.com/iffinland/Qortal-Video-Bridge.git
 cd Qortal-Video-Bridge
 npm ci
+npm run server
 ```
 
-npm 12 can block dependency install scripts by default. The required entries are allowlisted in
-`package.json` under `allowScripts`.
+The helper installs yt-dlp (and ffmpeg when the computer has none) into its data folder, exactly
+as an installed helper does. Open `http://127.0.0.1:3001` to watch it.
 
-Create the optional environment files:
+Optional environment files:
 
 ```bash
 cp .env.example .env
 cp server/.env.example server/.env
 ```
 
-The frontend uses `.env` at build time. The helper automatically loads `server/.env` when the file
-exists.
+The frontend uses `.env` at build time. The helper loads `server/.env` when it exists, then
+`settings.env` from its data folder.
 
-## Run locally
+For frontend development, start Vite in another terminal with `npm run dev`. `npm run build`
+builds the q-app into `dist/`.
 
-Start the helper in one terminal:
-
-```bash
-npm run server
-```
-
-Verify it:
+Build the installers (they land in `release/output/`):
 
 ```bash
-curl http://127.0.0.1:3001/health
+npm run package:linux     # .deb and .tar.gz; needs dpkg-deb, fakeroot, rsvg-convert
+npm run package:windows   # .exe; needs makensis (NSIS) and ImageMagick
 ```
 
-The health response must show both `ytDlp.available` and `ffmpeg.available` as `true`.
-
-For frontend development, start Vite in another terminal:
-
-```bash
-npm run dev
-```
-
-For normal creator use, build the frontend and open the published q-app instead:
-
-```bash
-npm run build
-```
+Both download the pinned Node.js runtime from nodejs.org and check it against `SHASUMS256.txt`.
+The "Helper packages" GitHub workflow builds them and tests them on clean Ubuntu and Windows
+machines.
 
 ## Helper configuration
 
-The main settings in `server/.env` are:
+The main settings, in `server/.env` or `settings.env` in the helper's data folder:
 
 ```bash
 PORT=3001
 HOST=127.0.0.1
-FFMPEG_BIN=ffmpeg
+FFMPEG_BIN=
 FFPROBE_BIN=
 YT_DLP_BIN=
+QVB_DATA_DIR=
 ALLOWED_ORIGINS=
 YT_DLP_COOKIES_FILE=
 YT_DLP_COOKIES_FROM_BROWSER=
-YT_DLP_JS_RUNTIMES=node
+YT_DLP_JS_RUNTIMES=
 YT_DLP_REMOTE_COMPONENTS=
 DEFAULT_ENCODER=h264
 DEFAULT_TRANSCODE_PRESET=balanced
@@ -107,6 +125,11 @@ DOWNLOAD_TTL_MS=1800000
 ```
 
 - `HOST` stays `127.0.0.1` so only this computer can use the helper.
+- `YT_DLP_BIN` and `FFMPEG_BIN` use your own yt-dlp or ffmpeg instead of the ones the helper
+  manages. `QVB_DATA_DIR` moves the data folder.
+- `ALLOWED_ORIGINS` (comma-separated) adds Qortal node addresses that may use the helper, next to
+  this computer and Hub's public node.
+- `YT_DLP_JS_RUNTIMES` defaults to the helper's own Node.js, which yt-dlp needs for YouTube.
 - `MAX_ACTIVE_DOWNLOADS` is how many videos download at once; `MAX_ACTIVE_JOBS` is how many are
   converted at once. The next queued video downloads while the current one is converted or
   published.
@@ -119,8 +142,8 @@ These cookies are sent to YouTube only, never to other sites.
 
 QVB recognises YouTube, Rumble, Odysee, BitChute, PeerTube (any server), Vimeo, Dailymotion and
 Substack links, and passes any other public video page to yt-dlp, which knows many more sites.
-Tested on 2026-12-18: YouTube, Odysee, BitChute and PeerTube. Rumble served its pages without
-video links to scripts that day, so Rumble may fail until it changes that.
+Tested on 2026-12-18: YouTube, Rumble, Odysee, BitChute and PeerTube. Rumble needs the
+official standalone yt-dlp (the helper installs it); other yt-dlp builds may be refused there.
 
 Links to this computer or the home network (`localhost`, `127.0.0.1`, `192.168.x.x` and similar)
 are refused, because any q-app open in Hub can call the helper.
@@ -206,16 +229,15 @@ http://127.0.0.1:3001
 
 ## Creator workflow
 
-1. Start the SSH tunnel to the Qortal node.
-2. Start the local helper with `npm run server`.
-3. Open `qortal://APP/Qortal-Video-Bridge` in Qortal Hub.
-4. Confirm the helper health panel shows `yt-dlp` and `ffmpeg` as found.
-5. Paste one or more video links and choose the quality and video format. Tick "Also show it on
+1. If your Qortal node is on another machine, start the SSH tunnel to it.
+2. Open `qortal://APP/Qortal-Video-Bridge` in Qortal Hub. The helper already runs; if the app
+   shows setup steps instead, follow them.
+3. Paste one or more video links and choose the quality and video format. Tick "Also show it on
    Q-Tube right away" if the video should appear in Q-Tube too.
-6. Wait for the helper to download and prepare the video.
-7. Approve the Qortal permission request.
-8. Wait for the VIDEO and JSON resources (and the Q-Tube DOCUMENT) to reach QDN `READY` status.
-9. Verify that the video appears in the library and plays in the Hub player.
+4. Wait for the helper to download and prepare the video.
+5. Approve the Qortal permission request.
+6. Wait for the VIDEO and JSON resources (and the Q-Tube DOCUMENT) to reach QDN `READY` status.
+7. Verify that the video appears in the library and plays in the Hub player.
 
 Publishing is not complete immediately after the approval dialog. QDN resources may briefly show
 `PUBLISHED`, `DOWNLOADING`, `DOWNLOADED`, or `BUILDING` before they become `READY`.
@@ -233,13 +255,3 @@ currently published frontend bundle was verified against the build output during
 
 Creating a new on-chain APP resource is only required when the frontend code changes. Changes to
 the local helper or `README.md` do not require republishing the q-app.
-
-## Helper service example
-
-An optional systemd unit is included at:
-
-```bash
-server/videobox-helper.service.example
-```
-
-Creators can also run the helper manually with `npm run server`.
