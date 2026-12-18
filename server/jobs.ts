@@ -276,14 +276,31 @@ export class JobManager {
     ];
 
     let lastError: unknown = null;
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
+    for (
+      let attempt = 1;
+      attempt <= DOWNLOAD_RETRY_DELAYS_MS.length + 1;
+      attempt += 1
+    ) {
+      if (attempt > 1) {
+        // Sites such as Rumble refuse a request now and then; a short wait
+        // before the next try usually gets through.
+        this.update(record, {
+          phase: 'downloading',
+          progress: 0,
+          message: 'The download failed. Trying again in a moment.',
+        });
+        await waitFor(
+          DOWNLOAD_RETRY_DELAYS_MS[attempt - 2],
+          record.controller.signal
+        );
+      }
       this.update(record, {
         phase: 'downloading',
         progress: 0,
         message:
           attempt === 1
             ? `Downloading the video from ${PLATFORM_LABELS[record.source.platform]}.`
-            : 'Download failed once. Trying again.',
+            : `Trying the download again (attempt ${attempt}).`,
       });
 
       let filePath = '';
@@ -518,6 +535,25 @@ export class JobManager {
     };
   }
 }
+
+export const DOWNLOAD_RETRY_DELAYS_MS = [3_000, 8_000];
+
+const waitFor = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 
 const readInfoJson = async (directory: string): Promise<YtDlpInfo> => {
   const files = await fs.readdir(directory);
