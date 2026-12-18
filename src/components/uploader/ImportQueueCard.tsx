@@ -164,7 +164,7 @@ export const ImportQueueCard = ({
                       >
                         <Chip
                           size="small"
-                          label={`Source: ${item.sourceQualityMode}`}
+                          label={`Format: ${item.encoder === 'av1' ? 'AV1' : 'H.264'}`}
                         />
                         <Chip
                           size="small"

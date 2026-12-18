@@ -1,13 +1,18 @@
 import axios from 'axios';
 import { objectToBase64, useAuth } from 'qapp-core';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { getHelperUrl } from '../config/helper';
+import type {
+  HelperCreateJobResponse,
+  HelperHealthResponse,
+  HelperJobStatus,
+} from '../types/helper';
 import type {
   DownloadVideoRequest,
   DownloadVideoResponse,
   PublishJobState,
   VideoMetadata,
-  VideoSourceQualityMode,
+  VideoEncoder,
   VideoTranscodePreset,
 } from '../types/video';
 import { buildIdentifier } from '../types/video';
@@ -118,16 +123,170 @@ const normalizePublishError = (caughtError: unknown) => {
     : 'Failed to process the video.';
 };
 
+const JOB_POLL_INTERVAL_MS = 700;
+
+/** The helper no longer knows the job (expired or restarted helper). */
+class HelperJobGoneError extends Error {}
+
+const sleep = (ms: number) =>
+  new Promise((resolve) => window.setTimeout(resolve, ms));
+
+const waitForHelperJob = async (
+  jobId: string,
+  onStatus: (status: HelperJobStatus) => void
+): Promise<DownloadVideoResponse> => {
+  for (;;) {
+    let status: HelperJobStatus;
+    try {
+      const response = await axios.get<HelperJobStatus>(
+        `${HELPER_URL}/jobs/${jobId}`,
+        { timeout: 10_000 }
+      );
+      status = response.data;
+    } catch (caughtError) {
+      if (
+        axios.isAxiosError(caughtError) &&
+        caughtError.response?.status === 404
+      ) {
+        throw new HelperJobGoneError('The helper no longer has this job.');
+      }
+      throw caughtError;
+    }
+
+    onStatus(status);
+
+    if (status.phase === 'ready' && status.result) {
+      return status.result;
+    }
+    if (status.phase === 'error') {
+      throw new Error(status.error || 'Video processing failed.');
+    }
+    if (status.phase === 'cancelled') {
+      throw new Error('The helper job was cancelled.');
+    }
+
+    await sleep(JOB_POLL_INTERVAL_MS);
+  }
+};
+
 export const useVideoPublish = () => {
   const { address, publicKey, primaryName } = useAuth();
   const [job, setJob] = useState<PublishJobState>(defaultJobState);
   const [lastPublishedVideo, setLastPublishedVideo] =
     useState<VideoMetadata | null>(null);
+  const apiVersionRef = useRef<number | null>(null);
 
   const canPublish = useMemo(
     () => Boolean(address && publicKey && primaryName),
     [address, primaryName, publicKey]
   );
+
+  /** 2 when the helper has the /jobs API, 1 for an older helper. */
+  const getHelperApiVersion = useCallback(async () => {
+    if (apiVersionRef.current !== null) {
+      return apiVersionRef.current;
+    }
+    const response = await axios.get<HelperHealthResponse>(helperHealthUrl, {
+      timeout: 10_000,
+    });
+    apiVersionRef.current = response.data.apiVersion ?? 1;
+    return apiVersionRef.current;
+  }, []);
+
+  const buildRequest = useCallback(
+    (
+      url: string,
+      transcodePreset: VideoTranscodePreset,
+      encoder: VideoEncoder
+    ): DownloadVideoRequest | null => {
+      if (!address || !publicKey || !primaryName) {
+        return null;
+      }
+      return {
+        url,
+        address,
+        publicKey,
+        name: primaryName,
+        identifier: buildIdentifier(url),
+        encoder,
+        transcodePreset,
+      };
+    },
+    [address, primaryName, publicKey]
+  );
+
+  const createHelperJob = async (payload: DownloadVideoRequest) => {
+    const response = await axios.post<HelperCreateJobResponse>(
+      `${HELPER_URL}/jobs`,
+      payload,
+      { timeout: 30_000 }
+    );
+    return response.data.jobId;
+  };
+
+  /**
+   * Start preparing a video in the helper ahead of time, so it downloads while
+   * the creator approves the previous one. Returns null when the helper is too
+   * old for this or the start failed; the video is then prepared on its turn.
+   */
+  const prepareInBackground = useCallback(
+    async (
+      url: string,
+      transcodePreset: VideoTranscodePreset = 'balanced',
+      encoder: VideoEncoder = 'h264'
+    ) => {
+      const payload = buildRequest(url.trim(), transcodePreset, encoder);
+      if (!payload) return null;
+      try {
+        if ((await getHelperApiVersion()) < 2) return null;
+        return await createHelperJob(payload);
+      } catch {
+        return null;
+      }
+    },
+    [buildRequest, getHelperApiVersion]
+  );
+
+  const cancelHelperJob = useCallback(async (jobId: string) => {
+    await axios
+      .delete(`${HELPER_URL}/jobs/${jobId}`, { timeout: 10_000 })
+      .catch(() => undefined);
+  }, []);
+
+  const showHelperStatus = (status: HelperJobStatus) => {
+    setJob({
+      phase: 'downloading',
+      error: null,
+      message: status.message,
+      progress: status.progress,
+    });
+  };
+
+  const prepareWithHelper = async (
+    payload: DownloadVideoRequest,
+    preparedJobId?: string | null
+  ): Promise<DownloadVideoResponse> => {
+    if ((await getHelperApiVersion()) < 2) {
+      const response = await axios.post<DownloadVideoResponse>(
+        `${HELPER_URL}/download`,
+        payload,
+        { timeout: 1000 * 60 * 60 * 6 }
+      );
+      return response.data;
+    }
+
+    if (preparedJobId) {
+      try {
+        return await waitForHelperJob(preparedJobId, showHelperStatus);
+      } catch (caughtError) {
+        if (!(caughtError instanceof HelperJobGoneError)) throw caughtError;
+        // The early start expired; prepare it again now.
+      }
+    }
+
+    const jobId = await createHelperJob(payload);
+    return waitForHelperJob(jobId, showHelperStatus);
+  };
 
   const publishVideoBundle = async (
     videoMetadata: VideoMetadata,
@@ -184,7 +343,8 @@ export const useVideoPublish = () => {
   const publishVideo = async (
     url: string,
     transcodePreset: VideoTranscodePreset = 'balanced',
-    sourceQualityMode: VideoSourceQualityMode = 'compatibility'
+    encoder: VideoEncoder = 'h264',
+    preparedJobId?: string | null
   ) => {
     const trimmedUrl = url.trim();
 
@@ -197,7 +357,9 @@ export const useVideoPublish = () => {
       return null;
     }
 
-    if (!address || !publicKey || !primaryName) {
+    const payload = buildRequest(trimmedUrl, transcodePreset, encoder);
+
+    if (!payload) {
       setJob({
         phase: 'error',
         error:
@@ -211,40 +373,13 @@ export const useVideoPublish = () => {
       phase: 'downloading',
       error: null,
       message: 'Downloading from YouTube and preparing your video.',
+      progress: null,
     });
 
-    const identifier = buildIdentifier(trimmedUrl);
-
-    const payload: DownloadVideoRequest = {
-      url: trimmedUrl,
-      address,
-      publicKey,
-      name: primaryName,
-      identifier,
-      sourceQualityMode,
-      transcodePreset,
-    };
-
     try {
-      const response = await axios.post<DownloadVideoResponse>(
-        `${HELPER_URL}/download`,
-        payload,
-        {
-          timeout: 1000 * 60 * 60 * 6,
-        }
-      );
+      const prepared = await prepareWithHelper(payload, preparedJobId);
 
-      setJob({
-        phase: 'preparing-upload',
-        error: null,
-        message:
-          'Local helper finished download and AV1/Opus transcode. Preparing upload to QDN.',
-      });
-
-      if (
-        !response.data.downloadUrl ||
-        !response.data.videoMetadata.localFilename
-      ) {
+      if (!prepared.downloadUrl || !prepared.videoMetadata.localFilename) {
         throw new Error(
           'Local helper did not return a downloadable video file.'
         );
@@ -258,19 +393,18 @@ export const useVideoPublish = () => {
       });
 
       const publishedVideoMetadata: VideoMetadata = {
-        ...response.data.videoMetadata,
-        identifier: response.data.videoMetadata.identifier,
+        ...prepared.videoMetadata,
         qdn: {
           service: 'VIDEO',
-          name: response.data.videoMetadata.publisher.name,
-          identifier: response.data.videoMetadata.identifier,
+          name: prepared.videoMetadata.publisher.name,
+          identifier: prepared.videoMetadata.identifier,
         },
       };
 
       await publishVideoBundle(
         publishedVideoMetadata,
-        response.data.downloadUrl,
-        response.data.videoMetadata.localFilename
+        prepared.downloadUrl,
+        prepared.videoMetadata.localFilename
       );
 
       setLastPublishedVideo(publishedVideoMetadata);
@@ -278,12 +412,11 @@ export const useVideoPublish = () => {
         phase: 'success',
         error: null,
         message:
-          response.data.message ||
           'Video submitted successfully. Processing... your video will appear in approximately 5 minutes.',
       });
 
       return {
-        ...response.data,
+        ...prepared,
         videoMetadata: publishedVideoMetadata,
       };
     } catch (caughtError) {
@@ -300,9 +433,11 @@ export const useVideoPublish = () => {
 
   return {
     address,
+    cancelHelperJob,
     canPublish,
     job,
     lastPublishedVideo,
+    prepareInBackground,
     primaryName,
     publicKey,
     publishVideo,

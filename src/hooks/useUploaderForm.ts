@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type {
   VideoMetadata,
-  VideoSourceQualityMode,
-  VideoSourceQualityModeOption,
+  VideoEncoder,
+  VideoEncoderOption,
   VideoTranscodePreset,
   VideoTranscodePresetOption,
 } from '../types/video';
@@ -31,7 +31,7 @@ interface UseUploaderFormParams {
   enqueueItems: (items: ImportQueueCandidate[]) => number;
   knownVideos: VideoMetadata[];
   presetOptions: VideoTranscodePresetOption[];
-  sourceQualityOptions: VideoSourceQualityModeOption[];
+  encoderOptions: VideoEncoderOption[];
 }
 
 export const useUploaderForm = ({
@@ -40,11 +40,10 @@ export const useUploaderForm = ({
   enqueueItems,
   knownVideos,
   presetOptions,
-  sourceQualityOptions,
+  encoderOptions,
 }: UseUploaderFormParams) => {
   const [url, setUrl] = useState('');
-  const [sourceQualityMode, setSourceQualityMode] =
-    useState<VideoSourceQualityMode>('compatibility');
+  const [encoder, setEncoder] = useState<VideoEncoder>('h264');
   const [transcodePreset, setTranscodePreset] =
     useState<VideoTranscodePreset>('balanced');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -56,14 +55,13 @@ export const useUploaderForm = ({
         presetOptions[1],
       [presetOptions, transcodePreset]
     ) || presetOptions[0];
-  const sourceQualitySummary =
+  const encoderSummary =
     useMemo(
       () =>
-        sourceQualityOptions.find(
-          (option) => option.key === sourceQualityMode
-        ) || sourceQualityOptions[0],
-      [sourceQualityMode, sourceQualityOptions]
-    ) || sourceQualityOptions[0];
+        encoderOptions.find((option) => option.key === encoder) ||
+        encoderOptions[0],
+      [encoder, encoderOptions]
+    ) || encoderOptions[0];
 
   useEffect(() => {
     if (defaultPreset) {
@@ -113,7 +111,7 @@ export const useUploaderForm = ({
       queueFingerprints.add(nextFingerprint);
       candidates.push({
         url: parsedUrl,
-        sourceQualityMode,
+        encoder,
         transcodePreset,
       });
     });
@@ -142,11 +140,11 @@ export const useUploaderForm = ({
     duplicateWarning,
     handleProcessVideo,
     presetSummary,
-    setSourceQualityMode,
+    setEncoder,
     setTranscodePreset,
     setUrl,
-    sourceQualityMode,
-    sourceQualitySummary,
+    encoder,
+    encoderSummary,
     transcodePreset,
     url,
   };

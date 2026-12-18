@@ -13,15 +13,12 @@ import {
   Typography,
 } from '@mui/material';
 import type {
-  VideoSourceQualityMode,
-  VideoSourceQualityModeOption,
+  VideoEncoder,
+  VideoEncoderOption,
   VideoTranscodePreset,
   VideoTranscodePresetOption,
 } from '../../types/video';
-import {
-  SOURCE_QUALITY_MODE_OPTIONS,
-  TRANSCODE_PRESET_OPTIONS,
-} from './constants';
+import { ENCODER_OPTIONS, TRANSCODE_PRESET_OPTIONS } from './constants';
 
 const uploaderHeroCardSx = {
   borderRadius: 5,
@@ -49,11 +46,11 @@ interface UploaderHeroProps {
   onProcessVideo: () => void;
   presetSummary: VideoTranscodePresetOption;
   queueFull: boolean;
-  setSourceQualityMode: (mode: VideoSourceQualityMode) => void;
+  setEncoder: (mode: VideoEncoder) => void;
   setTranscodePreset: (preset: VideoTranscodePreset) => void;
   setUrl: (value: string) => void;
-  sourceQualityMode: VideoSourceQualityMode;
-  sourceQualitySummary: VideoSourceQualityModeOption;
+  encoder: VideoEncoder;
+  encoderSummary: VideoEncoderOption;
   transcodePreset: VideoTranscodePreset;
   url: string;
 }
@@ -66,11 +63,11 @@ export const UploaderHero = ({
   onProcessVideo,
   presetSummary,
   queueFull,
-  setSourceQualityMode,
+  setEncoder,
   setTranscodePreset,
   setUrl,
-  sourceQualityMode,
-  sourceQualitySummary,
+  encoder,
+  encoderSummary,
   transcodePreset,
   url,
 }: UploaderHeroProps) => (
@@ -85,8 +82,8 @@ export const UploaderHero = ({
 
         <Typography variant="body1" sx={{ maxWidth: 760, opacity: 0.88 }}>
           Import YouTube videos to QDN from your own NODE. Paste a source URL,
-          let your local helper transcode it to AV1 and Opus, then approve the
-          Qortal publish flow.
+          let your local helper prepare it, then approve the Qortal publish
+          flow.
         </Typography>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
@@ -140,20 +137,16 @@ export const UploaderHero = ({
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <FormControl fullWidth>
-            <InputLabel id="source-quality-mode-label">
-              Source quality
-            </InputLabel>
+            <InputLabel id="encoder-label">Video format</InputLabel>
             <Select
-              labelId="source-quality-mode-label"
-              value={sourceQualityMode}
-              label="Source quality"
+              labelId="encoder-label"
+              value={encoder}
+              label="Video format"
               onChange={(event) =>
-                setSourceQualityMode(
-                  event.target.value as VideoSourceQualityMode
-                )
+                setEncoder(event.target.value as VideoEncoder)
               }
             >
-              {SOURCE_QUALITY_MODE_OPTIONS.map((option) => (
+              {ENCODER_OPTIONS.map((option) => (
                 <MenuItem key={option.key} value={option.key}>
                   {option.label}
                 </MenuItem>
@@ -197,10 +190,10 @@ export const UploaderHero = ({
             }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {sourceQualitySummary.label}
+              {encoderSummary.label}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {sourceQualitySummary.description}
+              {encoderSummary.description}
             </Typography>
           </Stack>
 

@@ -1,37 +1,39 @@
 import type {
-  VideoSourceQualityModeOption,
+  VideoEncoderOption,
   VideoTranscodePresetOption,
 } from '../../types/video';
 
 export const LIBRARY_PAGE_SIZE = 10;
 
-export const SOURCE_QUALITY_MODE_OPTIONS: VideoSourceQualityModeOption[] = [
+export const ENCODER_OPTIONS: VideoEncoderOption[] = [
   {
-    key: 'compatibility',
-    label: 'Compatibility source',
-    description: 'Uses the current stable YouTube import strategy.',
+    key: 'h264',
+    label: 'Fast (H.264, recommended)',
+    description:
+      'Plays everywhere. Most YouTube videos need no conversion at all, so this is the fastest choice.',
   },
   {
-    key: 'best-1080p',
-    label: 'Best source up to 1080p',
-    description: 'Downloads the best available YouTube source up to 1080p.',
+    key: 'av1',
+    label: 'Smaller files (AV1, slow)',
+    description:
+      'Smaller files on QDN, but converting can take many times longer than the video itself.',
   },
 ];
 
 export const TRANSCODE_PRESET_OPTIONS: VideoTranscodePresetOption[] = [
   {
     key: 'small',
-    label: 'Small',
+    label: 'Small (540p)',
     description: 'Lowest storage usage for long archive imports.',
   },
   {
     key: 'balanced',
-    label: 'Balanced',
+    label: 'Balanced (720p)',
     description: 'Recommended default for most Qortal creator uploads.',
   },
   {
     key: 'high-quality',
-    label: 'High Quality',
-    description: 'Higher bitrate and frame size for premium releases.',
+    label: 'High Quality (1080p)',
+    description: 'Larger frame size for premium releases. Bigger files.',
   },
 ];

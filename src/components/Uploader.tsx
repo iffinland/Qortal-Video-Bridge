@@ -2,7 +2,7 @@ import { Stack } from '@mui/material';
 import { lazy, Suspense, useState } from 'react';
 import {
   LIBRARY_PAGE_SIZE,
-  SOURCE_QUALITY_MODE_OPTIONS,
+  ENCODER_OPTIONS,
   TRANSCODE_PRESET_OPTIONS,
 } from './uploader/constants';
 import { ImportQueueCard } from './uploader/ImportQueueCard';
@@ -33,8 +33,15 @@ const Uploader = () => {
   const [librarySuccessMessage, setLibrarySuccessMessage] = useState<
     string | null
   >(null);
-  const { canPublish, job, lastPublishedVideo, primaryName, publishVideo } =
-    useVideoPublish();
+  const {
+    cancelHelperJob,
+    canPublish,
+    job,
+    lastPublishedVideo,
+    prepareInBackground,
+    primaryName,
+    publishVideo,
+  } = useVideoPublish();
   const { isPublishingManualVideo, publishManualVideo } =
     useManualVideoPublish();
   const {
@@ -81,17 +88,19 @@ const Uploader = () => {
     job,
     onVideoPublished: addVideo,
     publishVideo,
+    prepareInBackground,
+    cancelHelperJob,
   });
   const isBusy = Boolean(activeItem);
   const {
     duplicateWarning,
     handleProcessVideo,
     presetSummary,
-    setSourceQualityMode,
+    setEncoder,
     setTranscodePreset,
     setUrl,
-    sourceQualityMode,
-    sourceQualitySummary,
+    encoder,
+    encoderSummary,
     transcodePreset,
     url,
   } = useUploaderForm({
@@ -100,7 +109,7 @@ const Uploader = () => {
     enqueueItems,
     knownVideos: sortedVideos,
     presetOptions: TRANSCODE_PRESET_OPTIONS,
-    sourceQualityOptions: SOURCE_QUALITY_MODE_OPTIONS,
+    encoderOptions: ENCODER_OPTIONS,
   });
 
   return (
@@ -112,10 +121,10 @@ const Uploader = () => {
         onProcessVideo={handleProcessVideo}
         presetSummary={presetSummary}
         queueFull={queueItems.length >= MAX_IMPORT_QUEUE_ITEMS}
-        setSourceQualityMode={setSourceQualityMode}
+        setEncoder={setEncoder}
         setTranscodePreset={setTranscodePreset}
-        sourceQualityMode={sourceQualityMode}
-        sourceQualitySummary={sourceQualitySummary}
+        encoder={encoder}
+        encoderSummary={encoderSummary}
         transcodePreset={transcodePreset}
         url={url}
         setUrl={setUrl}
@@ -178,7 +187,9 @@ const Uploader = () => {
             open={addVideoOpen}
             isPublishing={isPublishingManualVideo}
             onClose={() => setAddVideoOpen(false)}
-            playlists={sortedVideos.map((video) => video.playlist || '').filter(Boolean)}
+            playlists={sortedVideos
+              .map((video) => video.playlist || '')
+              .filter(Boolean)}
             onPublish={async (form) => {
               const video = await publishManualVideo(form);
               addVideo(video);

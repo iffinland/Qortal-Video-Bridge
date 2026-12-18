@@ -35,11 +35,12 @@ export interface VideoMetadata {
   };
   createdAt: string;
   localFilename?: string;
-  sourceQualityMode?: VideoSourceQualityMode;
+  encoder?: VideoEncoder;
   transcodePreset?: VideoTranscodePreset;
 }
 
-export type VideoSourceQualityMode = 'compatibility' | 'best-1080p';
+/** Output video codec. h264 is the fast default; av1 is smaller but much slower to encode. */
+export type VideoEncoder = 'h264' | 'av1';
 export type VideoTranscodePreset = 'small' | 'balanced' | 'high-quality';
 
 export interface DownloadVideoRequest {
@@ -48,7 +49,7 @@ export interface DownloadVideoRequest {
   address: string;
   publicKey: string;
   identifier?: string;
-  sourceQualityMode?: VideoSourceQualityMode;
+  encoder?: VideoEncoder;
   transcodePreset?: VideoTranscodePreset;
 }
 
@@ -74,6 +75,8 @@ export interface PublishJobState {
     | 'error';
   message: string | null;
   error: string | null;
+  /** 0..1 within the current helper step, when known. */
+  progress?: number | null;
 }
 
 export interface VideoTranscodePresetOption {
@@ -82,8 +85,8 @@ export interface VideoTranscodePresetOption {
   description: string;
 }
 
-export interface VideoSourceQualityModeOption {
-  key: VideoSourceQualityMode;
+export interface VideoEncoderOption {
+  key: VideoEncoder;
   label: string;
   description: string;
 }

@@ -13,8 +13,8 @@ export const CurrentJobCard = ({ jobPhase }: CurrentJobCardProps) => (
           Status: <strong>{jobPhase}</strong>
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Downloading, local AV1/Opus transcode, approval, and metadata publish
-          are tracked here for the active creator job.
+          Downloading, local preparation, approval, and metadata publish are
+          tracked here for the active creator job.
         </Typography>
       </Stack>
     </CardContent>
